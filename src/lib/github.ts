@@ -136,6 +136,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1001,
+      name: 'Auto Setup WBTOOLS v1.0.1',
+      tag_name: 'v1.0.1',
+      published_at: '2026-11-30T18:00:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.1\n- Added SAP GUI 8.0 (64-bit) support alongside SAP GUI 7.40 with mutually exclusive version selection.\n- Uses `SAPGUI64` product ID for SAP 8.0 unattended installation.',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS.exe',
+          size: 81920,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.1/Auto_Setup_WBTOOLS.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1000,
       name: 'Auto Setup WBTOOLS v1.0.0',
       tag_name: 'v1.0.0',
