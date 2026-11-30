@@ -11,6 +11,7 @@ import { preloadHubData } from "../lib/github";
 
 const navItems = [
   { name: "Tools", path: "/tools" },
+  { name: "Portals", path: "/portals" },
   { name: "Downloads", path: "/downloads" },
   { name: "Forum", path: "/forum" },
   { name: "Support", path: "/support" },
@@ -236,6 +237,9 @@ export function Layout() {
           <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-slate-500">
             <Link to="/tools" className="hover:text-slate-900 transition-colors">
               Tools
+            </Link>
+            <Link to="/portals" className="hover:text-slate-900 transition-colors">
+              Portals
             </Link>
             <Link to="/downloads" className="hover:text-slate-900 transition-colors">
               Downloads

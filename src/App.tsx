@@ -20,6 +20,7 @@ import { Downloads } from "./pages/Downloads";
 import { Support } from "./pages/Support";
 import { About } from "./pages/About";
 import { Settings } from "./pages/Settings";
+import { Portals } from "./pages/Portals";
 import heroWorkspaceImg from "./assets/images/hero_grid_workspace_1795019969346.jpg";
 import { collection, query, onSnapshot } from "firebase/firestore";
 import { db } from "./lib/firebase";
@@ -506,6 +507,7 @@ export default function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="tools" element={<Tools />} />
+          <Route path="portals" element={<Portals />} />
           <Route path="downloads" element={<Downloads />} />
           <Route path="support" element={<Support />} />
           <Route path="forum" element={<Forum />} />

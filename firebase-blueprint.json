@@ -44,6 +44,24 @@
         "updatedAt": { "type": "number" }
       },
       "required": ["postId", "authorId", "authorName", "content", "createdAt", "updatedAt"]
+    },
+    "Portal": {
+      "title": "Portal Link",
+      "description": "A curated or user-submitted enterprise portal link.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "url": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["approved", "pending", "rejected"] },
+        "submittedBy": { "type": "string" },
+        "submittedByName": { "type": "string" },
+        "submittedByEmail": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "url", "category", "description", "status", "submittedBy", "submittedByName", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -58,6 +76,10 @@
     "posts/{postId}/comments/{commentId}": {
       "schema": { "$ref": "#/entities/ForumComment" },
       "description": "Comments attached to a specific post."
+    },
+    "portals/{portalId}": {
+      "schema": { "$ref": "#/entities/Portal" },
+      "description": "Enterprise portal links with admin approval workflow."
     }
   }
 }

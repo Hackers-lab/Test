@@ -144,5 +144,35 @@ service cloud.firestore {
       allow create: if isValidId(feedbackId) && isValidFeedback(incoming());
       allow delete: if isAdmin();
     }
+
+    match /portals/{portalId} {
+      function isValidPortal(data) {
+        return data.keys().hasAll(['name', 'url', 'category', 'description', 'status', 'submittedBy', 'submittedByName', 'createdAt', 'updatedAt'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+          && data.url is string && data.url.size() > 0 && data.url.size() <= 500
+          && data.url.matches('^https?://.*')
+          && data.category is string && data.category.size() > 0 && data.category.size() <= 50
+          && data.description is string && data.description.size() <= 300
+          && data.status in ['approved', 'pending', 'rejected']
+          && data.submittedBy is string && data.submittedBy.size() > 0 && data.submittedBy.size() <= 128
+          && data.submittedByName is string && data.submittedByName.size() <= 100
+          && data.createdAt is number
+          && data.updatedAt is number;
+      }
+
+      allow read: if (isSignedIn() && existing().status == 'approved')
+        || isAdmin()
+        || (isSignedIn() && existing().submittedBy == request.auth.uid);
+
+      allow create: if isValidId(portalId) && isValidPortal(incoming()) && (
+        isAdmin() ||
+        (isVerified() && incoming().status == 'pending' && incoming().submittedBy == request.auth.uid)
+      );
+
+      allow update: if isAdmin() && isValidPortal(incoming())
+        && incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin();
+    }
   }
 }
