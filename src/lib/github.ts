@@ -52,6 +52,14 @@ export const DEFAULT_REPOS: RepoRecord[] = [
       'Windows 11 compatibility utility for Vidyut Manchitra (XVMD). Installs the required WMIC compatibility shim with one click and launches XVMD directly.',
     createdAt: 3,
   },
+  {
+    id: 'hackers-lab_autosetup',
+    repoName: 'Hackers-lab/autosetup',
+    title: 'Auto Setup WBTOOLS',
+    description:
+      'All-in-one Windows setup assistant (Win 7–11) for configuring static IPv4, installing Java 7 & 8 with CRM security exceptions, SAP GUI 7.40 + profiles, Microsoft Office, Vidyut Manchitra, RealVNC, and optional tools.',
+    createdAt: 4,
+  },
 ];
 
 // Offline fallback releases pointing to the central releases hub
@@ -121,6 +129,24 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
           size: 137728,
           browser_download_url:
             'https://github.com/Hackers-lab/releases/releases/download/xvmd-v2.8/XVMD_Windows11_Manager_v2.8.exe',
+          download_count: 0,
+        },
+      ],
+    },
+  ],
+  'Hackers-lab/autosetup': [
+    {
+      id: 1000,
+      name: 'Auto Setup WBTOOLS v1.0.0',
+      tag_name: 'v1.0.0',
+      published_at: '2026-11-30T15:09:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.0\n- All-in-one Windows 7–11 client setup assistant.\n- Configures Ethernet static IPv4 (auto Gateway, Mask & DNS).\n- Installs Java 7 & 8 with automatic CRM security exception.\n- Installs SAP GUI 7.40 and deploys ERP/ISU profiles + Enjoy theme.\n- Supports Microsoft Office (custom version & app selection), Vidyut Manchitra (XVMD), RealVNC Viewer, and Optional Tools.',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS.exe',
+          size: 81920,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.0/Auto_Setup_WBTOOLS.exe',
           download_count: 0,
         },
       ],
