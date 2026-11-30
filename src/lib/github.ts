@@ -57,7 +57,7 @@ export const DEFAULT_REPOS: RepoRecord[] = [
     repoName: 'Hackers-lab/autosetup',
     title: 'Auto Setup WBTOOLS',
     description:
-      'All-in-one Windows setup assistant (Win 7–11) for configuring static IPv4, installing Java 7 & 8 with CRM security exceptions, SAP GUI 7.40 + profiles, Microsoft Office, Vidyut Manchitra, RealVNC, and optional tools.',
+      'All-in-one Windows setup assistant (Win 7–11) for configuring static IPv4, installing Java 7 & 8 with CRM security exceptions, SAP GUI 7.40 & 8.0 + profiles, Microsoft Office, Vidyut Manchitra, RealVNC, and optional tools.',
     createdAt: 4,
   },
 ];
