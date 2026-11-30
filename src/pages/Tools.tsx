@@ -3,6 +3,7 @@ import {
   getCachedHubReleases,
   getCachedRepos,
   setCachedRepos,
+  mergeWithDefaultRepos,
   subscribeToHubReleases,
   fetchHubReleases,
   matchLatestReleaseForRepo,
@@ -88,7 +89,7 @@ export function Tools() {
         snapshot.forEach((doc) => {
           results.push({ id: doc.id, ...(doc.data() as Omit<RepoRecord, 'id'>) });
         });
-        sorted = results.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        sorted = mergeWithDefaultRepos(results);
       }
 
       setRepos(sorted);

@@ -185,15 +185,15 @@ export function getAssetDownloadUrl(rawUrl: string, fileName?: string): string {
 let memoryRepos: RepoRecord[] | null = null;
 
 export function getCachedRepos(): RepoRecord[] {
-  if (memoryRepos && memoryRepos.length > 0) return memoryRepos;
+  if (memoryRepos && memoryRepos.length > 0) return mergeWithDefaultRepos(memoryRepos);
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
       const raw = localStorage.getItem(REPOS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          memoryRepos = parsed;
-          return parsed;
+          memoryRepos = mergeWithDefaultRepos(parsed);
+          return memoryRepos;
         }
       }
     } catch {
@@ -201,6 +201,12 @@ export function getCachedRepos(): RepoRecord[] {
     }
   }
   return DEFAULT_REPOS;
+}
+
+export function mergeWithDefaultRepos(repos: RepoRecord[]): RepoRecord[] {
+  const existingSlugs = new Set(repos.map((r) => (r.repoName || '').toLowerCase()));
+  const missing = DEFAULT_REPOS.filter((d) => !existingSlugs.has(d.repoName.toLowerCase()));
+  return [...repos, ...missing].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 }
 
 export function setCachedRepos(repos: RepoRecord[]) {
