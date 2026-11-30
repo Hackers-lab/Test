@@ -4,6 +4,7 @@ import {
   getCachedHubReleases,
   getCachedRepos,
   setCachedRepos,
+  mergeWithDefaultRepos,
   subscribeToHubReleases,
   matchLatestReleaseForRepo,
   DEFAULT_REPOS,
@@ -240,7 +241,7 @@ const Home = () => {
           snapshot.forEach((doc) => {
             results.push({ id: doc.id, ...(doc.data() as Omit<RepoRecord, "id">) });
           });
-          const sorted = results.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          const sorted = mergeWithDefaultRepos(results);
           setRepos(sorted);
           setCachedRepos(sorted);
         }
