@@ -136,6 +136,29 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1002,
+      name: 'Auto Setup WBTOOLS v1.0.2',
+      tag_name: 'v1.0.2',
+      published_at: '2026-12-01T05:44:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.2\n- Built primary `Auto_Setup_WBTOOLS.exe` targeting .NET Framework 4.0 so Windows 10/11 PCs launch immediately without prompting to install .NET Framework 3.5.\n- Added `Auto_Setup_WBTOOLS_Win7.exe` (.NET 3.5) for bare Windows 7 PCs without .NET 4.x.',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS.exe',
+          size: 74240,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.2/Auto_Setup_WBTOOLS.exe',
+          download_count: 0,
+        },
+        {
+          name: 'Auto_Setup_WBTOOLS_Win7.exe',
+          size: 81920,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.2/Auto_Setup_WBTOOLS_Win7.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1001,
       name: 'Auto Setup WBTOOLS v1.0.1',
       tag_name: 'v1.0.1',
