@@ -57,7 +57,7 @@ export const DEFAULT_REPOS: RepoRecord[] = [
     repoName: 'Hackers-lab/autosetup',
     title: 'Auto Setup WBTOOLS',
     description:
-      'All-in-one Windows setup assistant (Win 7–11) for configuring static IPv4, installing Java 7 & 8 with CRM security exceptions, SAP GUI 7.40 & 8.0 + profiles, Microsoft Office, Vidyut Manchitra, RealVNC, and optional tools.',
+      'All-in-one Windows setup assistant (Win 7–11) for installing Java 7 & 8 with CRM security exceptions, SAP GUI 7.40 & 8.0 + profiles, Microsoft Office, Vidyut Manchitra + Win 11 WMIC fix, RealVNC, and optional tools.',
     createdAt: 4,
   },
 ];
@@ -135,6 +135,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
     },
   ],
   'Hackers-lab/autosetup': [
+    {
+      id: 1008,
+      name: 'Auto Setup WBTOOLS v1.0.8',
+      tag_name: 'v1.0.8',
+      published_at: '2026-12-01T14:16:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.8\n- Removed Ethernet IP setup to prevent overwriting working network configs.\n- Fixed XVMD installation to run the `xvmd.exe` Inno Setup installer silently instead of copying it.\n- Added optional **Apply XVMD Windows 11 Fix** checkbox (WMIC shim for Win 11 24H2+, unchecked by default, with Revert).',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS_v1.0.8.exe',
+          size: 83968,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.8/Auto_Setup_WBTOOLS_v1.0.8.exe',
+          download_count: 0,
+        },
+      ],
+    },
     {
       id: 1007,
       name: 'Auto Setup WBTOOLS v1.0.7',
