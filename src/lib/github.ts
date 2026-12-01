@@ -136,6 +136,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1005,
+      name: 'Auto Setup WBTOOLS v1.0.5',
+      tag_name: 'v1.0.5',
+      published_at: '2026-12-01T08:53:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.5\n- Shows installed version badges (`[v1.8]`, `[v8.0]`, `[v20.74]`, `[v5.3.1]`, etc.) next to detected apps.\n- Added an **Uninstall** button beside installed apps so users can uninstall and update directly.\n- Marked file version `1.0.5.0` (`Auto_Setup_WBTOOLS_v1.0.5.exe`).',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS_v1.0.5.exe',
+          size: 86016,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.5/Auto_Setup_WBTOOLS_v1.0.5.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1004,
       name: 'Auto Setup WBTOOLS v1.0.4',
       tag_name: 'v1.0.4',
