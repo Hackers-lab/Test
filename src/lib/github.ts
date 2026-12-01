@@ -136,6 +136,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1006,
+      name: 'Auto Setup WBTOOLS v1.0.6',
+      tag_name: 'v1.0.6',
+      published_at: '2026-12-01T08:56:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.6\n- Updated status badges to display both **Installed** and the version (e.g. `Installed v1.8`, `Installed v8.0`, `Installed v20.74`).',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS_v1.0.6.exe',
+          size: 86016,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.6/Auto_Setup_WBTOOLS_v1.0.6.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1005,
       name: 'Auto Setup WBTOOLS v1.0.5',
       tag_name: 'v1.0.5',
