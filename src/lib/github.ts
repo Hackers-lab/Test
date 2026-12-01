@@ -136,6 +136,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1007,
+      name: 'Auto Setup WBTOOLS v1.0.7',
+      tag_name: 'v1.0.7',
+      published_at: '2026-12-01T10:30:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.7\n- Added startup no-internet detection and clear Online-mode internet-required warning.\n- Includes IPv4 auto-config, Java 7 & 8 + CRM security, SAP GUI 7.40 & 8.0 + profiles, Microsoft Office options, XVMD, RealVNC Viewer & Server (5.3.1), Optional Tools, Installed version badges, and inline Uninstall.',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS_v1.0.7.exe',
+          size: 87040,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.7/Auto_Setup_WBTOOLS_v1.0.7.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1006,
       name: 'Auto Setup WBTOOLS v1.0.6',
       tag_name: 'v1.0.6',
