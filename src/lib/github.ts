@@ -136,6 +136,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1004,
+      name: 'Auto Setup WBTOOLS v1.0.4',
+      tag_name: 'v1.0.4',
+      published_at: '2026-12-01T08:48:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.4\n- Already-installed/configured items (including IPv4 when compliant) are now unchecked and greyed out.\n- Embedded file version `1.0.4.0` and versioned executable (`Auto_Setup_WBTOOLS_v1.0.4.exe`).',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS_v1.0.4.exe',
+          size: 79360,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.4/Auto_Setup_WBTOOLS_v1.0.4.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1003,
       name: 'Auto Setup WBTOOLS v1.0.3',
       tag_name: 'v1.0.3',
