@@ -136,6 +136,22 @@ export const REAL_FALLBACK_RELEASES: Record<string, ReleaseItemData[]> = {
   ],
   'Hackers-lab/autosetup': [
     {
+      id: 1003,
+      name: 'Auto Setup WBTOOLS v1.0.3',
+      tag_name: 'v1.0.3',
+      published_at: '2026-12-01T08:19:00Z',
+      body: '### Auto Setup WBTOOLS v1.0.3\n- Added RealVNC Server (5.3.1) silent server-only installation with Online/Offline support.\n- Added smart IPv4 compliance detection: greys out and displays the current IP if already configured.\n- Fixed Optional Tools installed-app detection across both HKLM and HKCU Uninstall registry keys.\n- Single .NET 4.0 binary (`Auto_Setup_WBTOOLS.exe`).',
+      assets: [
+        {
+          name: 'Auto_Setup_WBTOOLS.exe',
+          size: 79360,
+          browser_download_url:
+            'https://github.com/Hackers-lab/releases/releases/download/autosetup-v1.0.3/Auto_Setup_WBTOOLS.exe',
+          download_count: 0,
+        },
+      ],
+    },
+    {
       id: 1002,
       name: 'Auto Setup WBTOOLS v1.0.2',
       tag_name: 'v1.0.2',
