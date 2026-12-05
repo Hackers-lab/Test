@@ -193,6 +193,7 @@ export function CricketLottery() {
   const toastTimerRef = useRef<number | null>(null);
   const lastHighlightRef = useRef<string | null>(null);
   const initialSyncDoneRef = useRef(false);
+  const lastRemoteSpinTokenRef = useRef<number | null>(null);
 
   // Set browser tab title to "CDPL Online Draw"
   useEffect(() => {
@@ -246,9 +247,18 @@ export function CricketLottery() {
           });
           setHighlightedTeam(data.highlightedTeam ?? null);
           setLastPicked(data.lastPicked ?? null);
-          setRevealEndsAt(data.revealEndsAt ?? null);
-          if (typeof data.spinDurationSec === "number") {
-            setSpinDurationSec(data.spinDurationSec);
+          const dur =
+            typeof data.spinDurationSec === "number" ? data.spinDurationSec : 10;
+          setSpinDurationSec(dur);
+          if (data.phase === "spinning") {
+            const token = data.revealEndsAt ?? data.updatedAt;
+            if (lastRemoteSpinTokenRef.current !== token) {
+              lastRemoteSpinTokenRef.current = token;
+              setRevealEndsAt(Date.now() + dur * 1000);
+            }
+          } else {
+            lastRemoteSpinTokenRef.current = null;
+            setRevealEndsAt(null);
           }
         }
       },
@@ -286,7 +296,7 @@ export function CricketLottery() {
 
     const totalMs = Math.max(1000, spinDurationSec * 1000);
     const tick = () => {
-      const left = Math.max(0, revealEndsAt - Date.now());
+      const left = Math.min(totalMs, Math.max(0, revealEndsAt - Date.now()));
       setRemainingMs(left);
     };
     tick();
