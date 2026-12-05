@@ -864,7 +864,7 @@ export function CricketLottery() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="relative overflow-hidden bg-slate-950/85 border-2 border-amber-400/70 rounded-2xl p-5 sm:p-7 text-center shadow-2xl shadow-amber-500/20 backdrop-blur-xl"
+              className="relative overflow-hidden bg-gradient-to-br from-slate-950/90 via-emerald-950/80 to-slate-950/90 border-2 border-amber-400/75 rounded-2xl p-5 sm:p-7 min-h-[176px] sm:min-h-[208px] flex flex-col items-center justify-center text-center shadow-2xl shadow-amber-500/20 backdrop-blur-xl"
             >
               <motion.div
                 aria-hidden
@@ -926,60 +926,104 @@ export function CricketLottery() {
           {(phase === "revealed" || phase === "completed") && lastPicked && (
             <motion.div
               key={`revealed-${lastPicked.team}-${lastPicked.group}`}
-              initial={{ opacity: 0, y: -12, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ type: "spring", stiffness: 280, damping: 18 }}
-              className="relative overflow-hidden bg-gradient-to-r from-emerald-950/90 via-slate-950/90 to-amber-950/90 border-2 border-amber-400/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xl backdrop-blur-xl"
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 260, damping: 18 }}
+              className={`relative overflow-hidden bg-gradient-to-br ${GROUP_META[lastPicked.group].bg} border-2 ${GROUP_META[lastPicked.group].ring} rounded-2xl p-5 sm:p-7 min-h-[176px] sm:min-h-[208px] flex flex-col items-center justify-center text-center shadow-2xl ${GROUP_META[lastPicked.group].glow} backdrop-blur-xl`}
             >
+              {/* Dual expanding celebration shockwave rings */}
               <motion.div
                 aria-hidden
-                initial={{ scale: 0.3, opacity: 0.8 }}
-                animate={{ scale: 2.2, opacity: 0 }}
-                transition={{ duration: 1.1, ease: "easeOut" }}
-                className="pointer-events-none absolute left-10 top-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-2 border-amber-300"
+                initial={{ scale: 0.25, opacity: 0.85 }}
+                animate={{ scale: 2.6, opacity: 0 }}
+                transition={{ duration: 1.2, ease: "easeOut" }}
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-2 border-amber-300"
+              />
+              <motion.div
+                aria-hidden
+                initial={{ scale: 0.2, opacity: 0.7 }}
+                animate={{ scale: 3.1, opacity: 0 }}
+                transition={{ duration: 1.5, delay: 0.12, ease: "easeOut" }}
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border border-white/50"
               />
 
-              <div className="relative z-10 flex items-center gap-3.5 w-full sm:w-auto">
-                <div className="w-10 h-10 rounded-full bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-5 h-5 text-amber-300" />
-                </div>
-                <div>
-                  {allComplete && (
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-amber-300 mb-0.5">
-                      Final Group Standings Complete
-                    </p>
-                  )}
-                  <p className="font-display text-base sm:text-2xl font-extrabold text-white break-words whitespace-normal leading-snug">
-                    {lastPicked.team}{" "}
-                    <span className="text-slate-400 font-normal mx-1">→</span>{" "}
-                    <span className={GROUP_META[lastPicked.group].text}>
-                      {GROUP_META[lastPicked.group].name}
-                    </span>
-                  </p>
-                </div>
-              </div>
+              {/* Subtle stadium shimmer sweep */}
+              <motion.div
+                aria-hidden
+                animate={{ x: ["-40%", "140%"] }}
+                transition={{
+                  repeat: Infinity,
+                  duration: 2.8,
+                  ease: "easeInOut",
+                }}
+                className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent skew-x-12"
+              />
 
-              {allComplete && (
-                <div className="relative z-10 flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
-                  <button
-                    onClick={handleDownloadJpg}
-                    disabled={isExporting}
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg cursor-pointer disabled:opacity-50"
+              <div className="relative z-10 flex flex-col items-center gap-3 w-full">
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <motion.div
+                    initial={{ rotate: -35, scale: 0.5 }}
+                    animate={{ rotate: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 320, damping: 12 }}
+                    className="w-8 h-8 rounded-full bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shadow-lg shadow-amber-400/25"
                   >
-                    <Download className="w-4 h-4" />
-                    Download JPG
-                  </button>
-                  <button
-                    onClick={handleShareWhatsApp}
-                    disabled={isExporting}
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-extrabold transition shadow-lg cursor-pointer disabled:opacity-50"
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                  </motion.div>
+
+                  <span
+                    className={`font-display text-xs sm:text-sm font-extrabold uppercase tracking-widest px-3.5 py-1 rounded-full border ${GROUP_META[lastPicked.group].badge}`}
                   >
-                    <Share2 className="w-4 h-4" />
-                    WhatsApp
-                  </button>
+                    {GROUP_META[lastPicked.group].name}
+                  </span>
+
+                  {allComplete && (
+                    <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40">
+                      Final Standings Complete
+                    </span>
+                  )}
                 </div>
-              )}
+
+                <motion.p
+                  initial={{ scale: 0.86, opacity: 0, y: 8 }}
+                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 280,
+                    damping: 16,
+                    delay: 0.05,
+                  }}
+                  className="font-display text-2xl sm:text-5xl font-extrabold tracking-tight text-white drop-shadow-lg break-words whitespace-normal leading-tight px-2"
+                >
+                  {lastPicked.team}
+                </motion.p>
+
+                {allComplete && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.18 }}
+                    className="flex flex-wrap items-center justify-center gap-2.5 pt-1"
+                  >
+                    <button
+                      onClick={handleDownloadJpg}
+                      disabled={isExporting}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download JPG
+                    </button>
+                    <button
+                      onClick={handleShareWhatsApp}
+                      disabled={isExporting}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-extrabold transition shadow-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <Share2 className="w-4 h-4" />
+                      WhatsApp
+                    </button>
+                  </motion.div>
+                )}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
