@@ -306,9 +306,9 @@ export function CricketLottery() {
       setHighlightedTeam(nextTeam);
 
       const progress = Math.min(1, Math.max(0, 1 - left / totalMs));
-      const baseDelay = 45 + Math.pow(progress, 2.4) * 340;
-      const jitter = (Math.random() - 0.35) * (40 + progress * 90);
-      const nextDelay = Math.max(40, Math.min(left - 40, baseDelay + jitter));
+      const baseDelay = 135 + Math.pow(progress, 2.2) * 300;
+      const jitter = (Math.random() - 0.3) * 140;
+      const nextDelay = Math.max(95, Math.min(left - 40, baseDelay + jitter));
 
       shuffleTimeoutRef.current = window.setTimeout(scheduleShuffle, nextDelay);
     };
@@ -504,18 +504,17 @@ export function CricketLottery() {
       const nextHistory: PickRecord[] = [...history, pick];
 
       // Auto-fill rule:
-      // 1) If 2 groups are now full (3/3), remaining teams go straight to the 3rd group.
-      // 2) If 8 teams are drawn (1 team left), the 9th team goes straight to the last open slot.
+      // Host draws teams 1 through 8; once 8 teams are drawn, auto-fill the 9th team into the last open slot.
       const order: GroupId[] = ["A", "B", "C"];
-      const openGroups = order.filter((g) => nextGroups[g].length < 3);
       const stillLeft = pool.filter((t) => t !== winner);
 
-      if (openGroups.length === 1 && stillLeft.length > 0) {
-        const finalGroup = openGroups[0];
-        stillLeft.forEach((t) => {
-          nextGroups[finalGroup].push(t);
-          nextHistory.push({ team: t, group: finalGroup, auto: true });
-        });
+      if (stillLeft.length === 1) {
+        const finalGroup = order.find((g) => nextGroups[g].length < 3);
+        if (finalGroup) {
+          const ninthTeam = stillLeft[0];
+          nextGroups[finalGroup].push(ninthTeam);
+          nextHistory.push({ team: ninthTeam, group: finalGroup, auto: true });
+        }
       }
 
       const nextTotal =
@@ -830,14 +829,42 @@ export function CricketLottery() {
                 <div className="w-10 h-10 rounded-full bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5 text-amber-300" />
                 </div>
-                <p className="font-display text-base sm:text-2xl font-extrabold text-white break-words whitespace-normal leading-snug">
-                  {lastPicked.team}{" "}
-                  <span className="text-slate-400 font-normal mx-1">→</span>{" "}
-                  <span className={GROUP_META[lastPicked.group].text}>
-                    {GROUP_META[lastPicked.group].name}
-                  </span>
-                </p>
+                <div>
+                  {allComplete && (
+                    <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-amber-300 mb-0.5">
+                      Final Group Standings Complete
+                    </p>
+                  )}
+                  <p className="font-display text-base sm:text-2xl font-extrabold text-white break-words whitespace-normal leading-snug">
+                    {lastPicked.team}{" "}
+                    <span className="text-slate-400 font-normal mx-1">→</span>{" "}
+                    <span className={GROUP_META[lastPicked.group].text}>
+                      {GROUP_META[lastPicked.group].name}
+                    </span>
+                  </p>
+                </div>
               </div>
+
+              {allComplete && (
+                <div className="relative z-10 flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                  <button
+                    onClick={handleDownloadJpg}
+                    disabled={isExporting}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-4 h-4" />
+                    Download JPG
+                  </button>
+                  <button
+                    onClick={handleShareWhatsApp}
+                    disabled={isExporting}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-extrabold transition shadow-lg cursor-pointer disabled:opacity-50"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    WhatsApp
+                  </button>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
