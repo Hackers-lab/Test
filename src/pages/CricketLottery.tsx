@@ -4,15 +4,12 @@ import {
   Sparkles,
   Download,
   Share2,
-  Radio,
   Copy,
   Check,
   RotateCcw,
   Undo2,
-  Users,
   Edit3,
   Lock,
-  Unlock,
   ClipboardPaste,
   Eye,
   AlertCircle,
@@ -38,6 +35,7 @@ type DrawPhase = "setup" | "ready" | "spinning" | "revealed" | "completed";
 interface PickRecord {
   team: string;
   group: GroupId;
+  auto?: boolean;
 }
 
 interface RoomState {
@@ -61,6 +59,8 @@ const HOST_PASSWORD =
   (import.meta.env.VITE_CDPL_HOST_PASSWORD as string | undefined)?.trim() ||
   "CDPL2026";
 
+const TOURNAMENT_TITLE = "CHANCHAL DIVISION PREMIER LEAGUE";
+
 const DEFAULT_TEAMS = [
   "CHANCHAL DIVISION",
   "CHANCHAL TECH",
@@ -77,7 +77,7 @@ const TIMER_PRESETS = [
   { label: "3s", sec: 3 },
   { label: "10s", sec: 10 },
   { label: "30s", sec: 30 },
-  { label: "1 min", sec: 60 },
+  { label: "1m", sec: 60 },
 ];
 
 const GROUP_META: Record<
@@ -89,31 +89,35 @@ const GROUP_META: Record<
     badge: string;
     text: string;
     glow: string;
+    dot: string;
   }
 > = {
   A: {
     name: "Group A",
-    ring: "border-emerald-400/50",
-    bg: "from-emerald-600/25 to-slate-950/80",
-    badge: "bg-emerald-500/25 text-emerald-200 border-emerald-400/40",
+    ring: "border-emerald-400/45",
+    bg: "from-emerald-950/75 via-slate-950/80 to-slate-950/90",
+    badge: "bg-emerald-500/20 text-emerald-300 border-emerald-400/35",
     text: "text-emerald-300",
     glow: "shadow-emerald-500/25",
+    dot: "bg-emerald-400",
   },
   B: {
     name: "Group B",
-    ring: "border-sky-400/50",
-    bg: "from-sky-600/25 to-slate-950/80",
-    badge: "bg-sky-500/25 text-sky-200 border-sky-400/40",
+    ring: "border-sky-400/45",
+    bg: "from-sky-950/75 via-slate-950/80 to-slate-950/90",
+    badge: "bg-sky-500/20 text-sky-300 border-sky-400/35",
     text: "text-sky-300",
     glow: "shadow-sky-500/25",
+    dot: "bg-sky-400",
   },
   C: {
     name: "Group C",
-    ring: "border-amber-400/50",
-    bg: "from-amber-500/25 to-slate-950/80",
-    badge: "bg-amber-500/25 text-amber-200 border-amber-400/40",
+    ring: "border-amber-400/45",
+    bg: "from-amber-950/70 via-slate-950/80 to-slate-950/90",
+    badge: "bg-amber-500/20 text-amber-300 border-amber-400/35",
     text: "text-amber-300",
     glow: "shadow-amber-500/25",
+    dot: "bg-amber-400",
   },
 };
 
@@ -147,9 +151,6 @@ function formatCountdown(ms: number): string {
 }
 
 export function CricketLottery() {
-  const [tournamentName, setTournamentName] = useState(
-    "CDPL — Chanchal Division Premier League"
-  );
   const [teams, setTeams] = useState<string[]>(DEFAULT_TEAMS);
   const [groups, setGroups] = useState<LotteryGroups>({ A: [], B: [], C: [] });
   const [history, setHistory] = useState<PickRecord[]>([]);
@@ -166,7 +167,7 @@ export function CricketLottery() {
   // Fireworks trigger counter
   const [fireworkKey, setFireworkKey] = useState(0);
 
-  // Host password authentication (persisted in sessionStorage)
+  // Host password authentication
   const [isRoomHost, setIsRoomHost] = useState<boolean>(() => {
     return sessionStorage.getItem("cdpl_host_unlocked") === "true";
   });
@@ -174,10 +175,7 @@ export function CricketLottery() {
   const [passwordInput, setPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  // Live room status
-  const [liveStatus, setLiveStatus] = useState<
-    "connecting" | "live" | "waiting" | "error"
-  >("connecting");
+  // Live room error (only shown if Firestore fails)
   const [liveError, setLiveError] = useState<string | null>(null);
 
   // UI helpers
@@ -195,7 +193,6 @@ export function CricketLottery() {
   const initialSyncDoneRef = useRef(false);
   const lastRemoteSpinTokenRef = useRef<number | null>(null);
 
-  // Set browser tab title to "CDPL Online Draw"
   useEffect(() => {
     const prevTitle = document.title;
     document.title = "CDPL Online Draw";
@@ -207,10 +204,9 @@ export function CricketLottery() {
   const showToast = (msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 4500);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3800);
   };
 
-  // Fixed Viewer URL for the single CDPL tournament
   const viewerUrl = `${window.location.origin}/cdpl`;
 
   // Subscribe to fixed Firestore room CDPL-LIVE
@@ -220,18 +216,14 @@ export function CricketLottery() {
       roomRef,
       (snap) => {
         if (!snap.exists()) {
-          setLiveStatus(isRoomHost ? "live" : "waiting");
           setLiveError(null);
           return;
         }
         const data = snap.data() as RoomState;
-        setLiveStatus("live");
         setLiveError(null);
 
-        // Viewers always mirror Firestore; host hydrates once on initial load
         if (!isRoomHost || !initialSyncDoneRef.current) {
           initialSyncDoneRef.current = true;
-          setTournamentName(data.tournamentName);
           setTeams(data.teams);
           setGroups(data.groups);
           setHistory(data.history || []);
@@ -247,6 +239,7 @@ export function CricketLottery() {
           });
           setHighlightedTeam(data.highlightedTeam ?? null);
           setLastPicked(data.lastPicked ?? null);
+
           const dur =
             typeof data.spinDurationSec === "number" ? data.spinDurationSec : 10;
           setSpinDurationSec(dur);
@@ -264,10 +257,7 @@ export function CricketLottery() {
       },
       (err) => {
         console.error("Lottery room listener error:", err);
-        setLiveStatus("error");
-        setLiveError(
-          "Live sync unavailable (check Firestore rules). Continuing in local mode."
-        );
+        setLiveError("Live sync unavailable. Running locally.");
       }
     );
 
@@ -287,7 +277,7 @@ export function CricketLottery() {
     [teams, assignedMap]
   );
 
-  // Dynamic random-speed decelerating shuffle + countdown for both host and live viewers
+  // Dynamic random-speed decelerating shuffle + countdown
   useEffect(() => {
     if (phase !== "spinning" || !revealEndsAt) {
       setRemainingMs(0);
@@ -308,7 +298,7 @@ export function CricketLottery() {
     const scheduleShuffle = () => {
       if (cancelled || pool.length === 0) return;
       const now = Date.now();
-      const left = Math.max(0, revealEndsAt - now);
+      const left = Math.min(totalMs, Math.max(0, revealEndsAt - now));
       if (left <= 80) return;
 
       const nextTeam = pickRandomDifferent(pool, lastHighlightRef.current);
@@ -352,7 +342,7 @@ export function CricketLottery() {
     if (!isRoomHost) return;
 
     const payload: RoomState = {
-      tournamentName: next.tournamentName ?? tournamentName,
+      tournamentName: TOURNAMENT_TITLE,
       teams: next.teams ?? teams,
       groups: next.groups ?? groups,
       history: next.history ?? history,
@@ -372,21 +362,17 @@ export function CricketLottery() {
 
     try {
       await setDoc(doc(db, "lottery_rooms", FIXED_ROOM_ID), payload);
-      setLiveStatus("live");
       setLiveError(null);
     } catch (err) {
       console.error("Failed to sync lottery room:", err);
-      setLiveStatus("error");
-      setLiveError(
-        "Live sync unavailable (check Firestore rules). Continuing in local mode."
-      );
+      setLiveError("Live sync unavailable. Running locally.");
     }
   };
 
-  const handleUnlockHost = async (e: React.FormEvent) => {
+  const handleUnlockHost = (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordInput.trim() !== HOST_PASSWORD) {
-      setPasswordError("Incorrect host password.");
+      setPasswordError("Incorrect password.");
       return;
     }
     sessionStorage.setItem("cdpl_host_unlocked", "true");
@@ -394,13 +380,11 @@ export function CricketLottery() {
     setHostModalOpen(false);
     setPasswordInput("");
     setPasswordError(null);
-    showToast("Host mode unlocked!");
   };
 
   const handleLockHost = () => {
     sessionStorage.removeItem("cdpl_host_unlocked");
     setIsRoomHost(false);
-    showToast("Switched to Viewer mode.");
   };
 
   const handleCopyViewerLink = async () => {
@@ -408,9 +392,9 @@ export function CricketLottery() {
       await navigator.clipboard.writeText(viewerUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
-      showToast("Viewer link copied!");
+      showToast("Link copied!");
     } catch {
-      showToast("Copy failed — copy the URL from your address bar.");
+      showToast("Copy failed.");
     }
   };
 
@@ -427,7 +411,7 @@ export function CricketLottery() {
       .map((s) => s.trim())
       .filter(Boolean);
     if (parsed.length !== 9) {
-      showToast(`Please enter exactly 9 team names (found ${parsed.length}).`);
+      showToast(`Enter 9 team names (found ${parsed.length}).`);
       return;
     }
     const unique = new Set(parsed.map((t) => t.toLowerCase()));
@@ -438,14 +422,13 @@ export function CricketLottery() {
     setTeams(parsed);
     setBulkModalOpen(false);
     setBulkText("");
-    showToast("9 teams updated!");
   };
 
   const handleLockTeams = async () => {
     const cleaned = teams.map((t, i) => t.trim() || `Team ${i + 1}`);
     const unique = new Set(cleaned.map((t) => t.toLowerCase()));
     if (unique.size !== 9) {
-      showToast("Team names must be unique before starting the draw.");
+      showToast("All 9 team names must be unique.");
       return;
     }
     setTeams(cleaned);
@@ -454,20 +437,13 @@ export function CricketLottery() {
   };
 
   const handleEditTeams = async () => {
-    if (totalDrawn > 0) {
-      showToast("Reset the draw first to edit team names.");
-      return;
-    }
+    if (totalDrawn > 0) return;
     setPhase("setup");
     await pushRoomState({ phase: "setup" });
   };
 
   const handleSelectGroup = async (g: GroupId) => {
-    if (!isRoomHost || phase === "spinning") return;
-    if (groups[g].length >= 3) {
-      showToast(`Group ${g} already has 3 teams.`);
-      return;
-    }
+    if (!isRoomHost || phase === "spinning" || groups[g].length >= 3) return;
     setActiveGroup(g);
     await pushRoomState({ activeGroup: g });
   };
@@ -477,10 +453,7 @@ export function CricketLottery() {
       return;
     }
     const targetGroup = getNextAvailableGroup(groups, activeGroup);
-    if (groups[targetGroup].length >= 3) {
-      showToast("All groups are full!");
-      return;
-    }
+    if (groups[targetGroup].length >= 3) return;
 
     if (targetGroup !== activeGroup) {
       setActiveGroup(targetGroup);
@@ -490,7 +463,6 @@ export function CricketLottery() {
     const endsAt = Date.now() + durationSec * 1000;
     const pool = [...remainingTeams];
 
-    // Seed initial highlight so lastHighlightRef is always valid
     const initialPick = pickCryptoRandom(pool);
     lastHighlightRef.current = initialPick;
     setHighlightedTeam(initialPick);
@@ -510,7 +482,6 @@ export function CricketLottery() {
     if (revealTimeoutRef.current) window.clearTimeout(revealTimeoutRef.current);
 
     revealTimeoutRef.current = window.setTimeout(() => {
-      // Stop shuffling and select the exact team that was last shown
       if (shuffleTimeoutRef.current) {
         window.clearTimeout(shuffleTimeoutRef.current);
         shuffleTimeoutRef.current = null;
@@ -530,7 +501,23 @@ export function CricketLottery() {
       nextGroups[targetGroup].push(winner);
 
       const pick: PickRecord = { team: winner, group: targetGroup };
-      const nextHistory = [...history, pick];
+      const nextHistory: PickRecord[] = [...history, pick];
+
+      // Auto-fill rule:
+      // 1) If 2 groups are now full (3/3), remaining teams go straight to the 3rd group.
+      // 2) If 8 teams are drawn (1 team left), the 9th team goes straight to the last open slot.
+      const order: GroupId[] = ["A", "B", "C"];
+      const openGroups = order.filter((g) => nextGroups[g].length < 3);
+      const stillLeft = pool.filter((t) => t !== winner);
+
+      if (openGroups.length === 1 && stillLeft.length > 0) {
+        const finalGroup = openGroups[0];
+        stillLeft.forEach((t) => {
+          nextGroups[finalGroup].push(t);
+          nextHistory.push({ team: t, group: finalGroup, auto: true });
+        });
+      }
+
       const nextTotal =
         nextGroups.A.length + nextGroups.B.length + nextGroups.C.length;
       const nextPhase: DrawPhase = nextTotal === 9 ? "completed" : "revealed";
@@ -559,13 +546,19 @@ export function CricketLottery() {
 
   const handleUndo = async () => {
     if (!isRoomHost || phase === "spinning" || history.length === 0) return;
-    const last = history[history.length - 1];
-    const nextHistory = history.slice(0, -1);
-    const nextGroups: LotteryGroups = {
-      A: groups.A.filter((t) => !(last.group === "A" && t === last.team)),
-      B: groups.B.filter((t) => !(last.group === "B" && t === last.team)),
-      C: groups.C.filter((t) => !(last.group === "C" && t === last.team)),
-    };
+
+    // Strip any auto-filled trailing picks together with the manual pick that triggered them
+    const nextHistory = [...history];
+    while (nextHistory.length > 0 && nextHistory[nextHistory.length - 1].auto) {
+      nextHistory.pop();
+    }
+    const undoneManual = nextHistory.pop();
+    if (!undoneManual) return;
+
+    const nextGroups: LotteryGroups = { A: [], B: [], C: [] };
+    nextHistory.forEach((rec) => {
+      nextGroups[rec.group].push(rec.team);
+    });
     const nextLast = nextHistory[nextHistory.length - 1] ?? null;
 
     setGroups(nextGroups);
@@ -573,7 +566,7 @@ export function CricketLottery() {
     setLastPicked(nextLast);
     setHighlightedTeam(null);
     setRevealEndsAt(null);
-    setActiveGroup(last.group);
+    setActiveGroup(undoneManual.group);
     setPhase("ready");
 
     await pushRoomState({
@@ -582,10 +575,9 @@ export function CricketLottery() {
       lastPicked: nextLast,
       highlightedTeam: null,
       revealEndsAt: null,
-      activeGroup: last.group,
+      activeGroup: undoneManual.group,
       phase: "ready",
     });
-    showToast(`Undid ${last.team} from Group ${last.group}`);
   };
 
   const handleResetDraw = async () => {
@@ -608,19 +600,18 @@ export function CricketLottery() {
       activeGroup: "A",
       phase: "ready",
     });
-    showToast("Draw reset! All 9 teams are back in the pool.");
   };
 
   const handleDownloadJpg = async () => {
     try {
       setIsExporting(true);
       await downloadLotteryPosterJpg({
-        tournamentName,
+        tournamentName: TOURNAMENT_TITLE,
         groups,
       });
-      showToast("Downloaded cdpl-group-draw.jpg!");
+      showToast("Poster JPG downloaded!");
     } catch {
-      showToast("Could not generate JPG poster.");
+      showToast("Could not generate JPG.");
     } finally {
       setIsExporting(false);
     }
@@ -630,13 +621,13 @@ export function CricketLottery() {
     try {
       setIsExporting(true);
       const blob = await generatePosterJpgBlob({
-        tournamentName,
+        tournamentName: TOURNAMENT_TITLE,
         groups,
       });
       if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
       setPosterPreviewUrl(URL.createObjectURL(blob));
     } catch {
-      showToast("Could not render poster preview.");
+      showToast("Could not render preview.");
     } finally {
       setIsExporting(false);
     }
@@ -646,22 +637,16 @@ export function CricketLottery() {
     try {
       setIsExporting(true);
       const result = await shareLotteryToWhatsApp(
-        { tournamentName, groups },
+        { tournamentName: TOURNAMENT_TITLE, groups },
         viewerUrl
       );
-      if (result === "native-share") {
-        showToast("Shared JPG & group draw!");
-      } else if (result === "wa-link-clipboard") {
-        showToast(
-          "WhatsApp opened & poster copied to clipboard — press Ctrl+V in your group!"
-        );
+      if (result === "wa-link-clipboard") {
+        showToast("Poster copied! Press Ctrl+V in WhatsApp.");
       } else if (result === "wa-link-download") {
-        showToast(
-          "WhatsApp opened & JPG downloaded — attach the JPG in your group!"
-        );
+        showToast("Poster downloaded! Attach it in WhatsApp.");
       }
     } catch {
-      showToast("Failed to prepare WhatsApp share.");
+      showToast("Share failed.");
     } finally {
       setIsExporting(false);
     }
@@ -680,8 +665,8 @@ export function CricketLottery() {
       : 0;
 
   return (
-    <div className="min-h-screen text-slate-100 relative overflow-x-hidden selection:bg-emerald-500/30">
-      {/* Real-Life Night Cricket Stadium Background + Dark Overlay Scrim */}
+    <div className="min-h-screen text-slate-100 relative overflow-x-hidden selection:bg-emerald-500/30 font-sans">
+      {/* Stadium Background + Sleek Contrast Scrim */}
       <div
         className="pointer-events-none fixed inset-0 bg-cover bg-center bg-no-repeat scale-105"
         style={{ backgroundImage: `url(${stadiumBg})` }}
@@ -690,21 +675,20 @@ export function CricketLottery() {
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            "linear-gradient(180deg, rgba(2,10,18,0.72) 0%, rgba(4,24,16,0.58) 45%, rgba(2,12,10,0.86) 100%)",
+            "linear-gradient(180deg, rgba(2,10,18,0.68) 0%, rgba(4,24,16,0.52) 45%, rgba(2,10,8,0.86) 100%)",
         }}
       />
 
-      {/* Fireworks Celebration Canvas */}
       <FireworksOverlay triggerKey={fireworkKey} grandFinale={allComplete} />
 
-      {/* Toast notification */}
+      {/* Minimal Toast */}
       <AnimatePresence>
         {toast && (
           <motion.div
             initial={{ opacity: 0, y: -16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -16 }}
-            className="fixed top-3 left-3 right-3 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-slate-950/95 border border-emerald-400/50 text-emerald-100 px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2.5"
+            className="fixed top-4 right-4 z-50 bg-slate-950/95 border border-amber-400/50 text-white px-4 py-2.5 rounded-xl shadow-2xl backdrop-blur-md text-xs sm:text-sm font-semibold flex items-center gap-2"
           >
             <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
             <span>{toast}</span>
@@ -712,91 +696,53 @@ export function CricketLottery() {
         )}
       </AnimatePresence>
 
-      <div className="relative z-10 max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-4 sm:space-y-6">
-        {/* Clean Top Header Bar (Logo + Title + Status + Host Lock/Unlock) */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/70 border border-white/15 rounded-2xl p-3.5 sm:p-5 backdrop-blur-xl shadow-2xl">
+      <div className="relative z-10 max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        {/* Clean Header: ONLY Logo + CHANCHAL DIVISION PREMIER LEAGUE (+ subtle Host lock button) */}
+        <header className="flex items-center justify-between gap-3 bg-slate-950/60 border border-white/15 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 backdrop-blur-xl shadow-2xl">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full p-0.5 bg-gradient-to-br from-amber-300 via-amber-500 to-emerald-500 shadow-lg shadow-amber-500/25 shrink-0">
+            <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full p-0.5 bg-gradient-to-br from-amber-300 via-amber-500 to-emerald-400 shadow-lg shadow-amber-500/25 shrink-0">
               <img
                 src={cdplLogo}
-                alt="CDPL Official Logo"
+                alt="CDPL"
                 className="w-full h-full rounded-full object-cover bg-slate-950"
               />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
-                  CDPL Official Draw
-                </span>
-                {liveStatus === "live" && (
-                  <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2 sm:px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/35">
-                    <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
-                    Live
-                  </span>
-                )}
-                {!isRoomHost ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">
-                    <Eye className="w-3 h-3" />
-                    Viewer Mode
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                    <Unlock className="w-3 h-3" />
-                    Host Active
-                  </span>
-                )}
-              </div>
-
-              {isRoomHost && phase === "setup" ? (
-                <input
-                  type="text"
-                  value={tournamentName}
-                  onChange={(e) => setTournamentName(e.target.value)}
-                  maxLength={80}
-                  className="mt-1.5 w-full max-w-lg bg-white/5 border border-white/20 focus:border-amber-400 rounded-lg px-2.5 py-1 text-base sm:text-2xl font-extrabold text-white outline-none"
-                  placeholder="CDPL — Chanchal Division Premier League"
-                />
-              ) : (
-                <h1 className="mt-1 text-base sm:text-2xl font-extrabold text-white tracking-tight truncate">
-                  {tournamentName}
-                </h1>
-              )}
-            </div>
+            <h1 className="font-display text-sm sm:text-2xl md:text-3xl font-extrabold tracking-wide text-white uppercase truncate">
+              {TOURNAMENT_TITLE}
+            </h1>
           </div>
 
-          <div className="flex items-center justify-end shrink-0">
-            {isRoomHost ? (
-              <button
-                onClick={handleLockHost}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5 text-amber-300" />
-                Lock Host
-              </button>
-            ) : (
-              <button
-                onClick={() => {
-                  setPasswordError(null);
-                  setPasswordInput("");
-                  setHostModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 text-xs sm:text-sm font-bold transition cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                Host Login
-              </button>
-            )}
-          </div>
+          {isRoomHost ? (
+            <button
+              onClick={handleLockHost}
+              title="Lock Host"
+              className="p-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-300 border border-white/15 transition cursor-pointer shrink-0"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                setPasswordError(null);
+                setPasswordInput("");
+                setHostModalOpen(true);
+              }}
+              title="Host Login"
+              className="p-2.5 rounded-xl bg-white/5 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-white/10 hover:border-amber-400/40 transition cursor-pointer shrink-0"
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
+          )}
         </header>
 
         {liveError && (
-          <div className="flex items-center gap-2.5 bg-amber-500/15 border border-amber-400/40 text-amber-100 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm backdrop-blur-md">
+          <div className="flex items-center gap-2 bg-amber-500/15 border border-amber-400/40 text-amber-100 px-3.5 py-2 rounded-xl text-xs backdrop-blur-md">
             <AlertCircle className="w-4 h-4 shrink-0 text-amber-300" />
             <span>{liveError}</span>
           </div>
         )}
 
-        {/* Motion Graphics Suspense & Reveal Stage */}
+        {/* Center Broadcast Stage (Spinning / Reveal) */}
         <AnimatePresence mode="wait">
           {phase === "spinning" && (
             <motion.div
@@ -804,7 +750,7 @@ export function CricketLottery() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="relative overflow-hidden bg-slate-950/85 border-2 border-amber-400/70 rounded-2xl p-4 sm:p-6 text-center shadow-2xl shadow-amber-500/20 backdrop-blur-xl"
+              className="relative overflow-hidden bg-slate-950/85 border-2 border-amber-400/70 rounded-2xl p-5 sm:p-7 text-center shadow-2xl shadow-amber-500/20 backdrop-blur-xl"
             >
               <motion.div
                 aria-hidden
@@ -817,8 +763,8 @@ export function CricketLottery() {
                 className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-amber-300/20 to-transparent skew-x-12"
               />
 
-              <div className="relative z-10 flex flex-col items-center gap-2.5 sm:gap-3">
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+              <div className="relative z-10 flex flex-col items-center gap-3">
+                <div className="flex items-center gap-3">
                   <motion.div
                     animate={{ rotate: 360 }}
                     transition={{
@@ -826,16 +772,18 @@ export function CricketLottery() {
                       duration: 0.75,
                       ease: "linear",
                     }}
-                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-rose-500 to-red-800 border-2 border-rose-200/70 flex items-center justify-center shadow-lg shadow-rose-500/40"
+                    className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-500 to-red-800 border-2 border-rose-200/70 flex items-center justify-center shadow-lg"
                   >
                     <div className="w-full h-0.5 border-t-2 border-dashed border-white/85 rotate-45" />
                   </motion.div>
 
-                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-amber-300">
-                    Drawing for {GROUP_META[activeGroup].name}
+                  <span
+                    className={`font-display text-xs sm:text-sm font-extrabold uppercase tracking-widest ${GROUP_META[activeGroup].text}`}
+                  >
+                    {GROUP_META[activeGroup].name}
                   </span>
 
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 font-mono text-xs sm:text-sm font-extrabold">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 font-mono text-xs sm:text-sm font-bold">
                     <Timer className="w-3.5 h-3.5" />
                     {formatCountdown(remainingMs)}
                   </span>
@@ -843,15 +791,15 @@ export function CricketLottery() {
 
                 <motion.p
                   key={highlightedTeam}
-                  initial={{ scale: 0.9, opacity: 0.65, y: 4 }}
-                  animate={{ scale: 1.05, opacity: 1, y: 0 }}
+                  initial={{ scale: 0.92, opacity: 0.7 }}
+                  animate={{ scale: 1.05, opacity: 1 }}
                   transition={{ duration: 0.08 }}
-                  className="text-xl sm:text-4xl font-black tracking-tight text-white drop-shadow-lg px-2"
+                  className="font-display text-2xl sm:text-5xl font-extrabold tracking-tight text-white drop-shadow-lg px-2"
                 >
-                  {highlightedTeam || "Shuffling Teams..."}
+                  {highlightedTeam}
                 </motion.p>
 
-                <div className="w-full max-w-md h-2 rounded-full bg-white/10 overflow-hidden mt-1">
+                <div className="w-full max-w-md h-1.5 rounded-full bg-white/10 overflow-hidden mt-1">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-100"
                     style={{ width: `${spinProgressPct}%` }}
@@ -864,7 +812,7 @@ export function CricketLottery() {
           {(phase === "revealed" || phase === "completed") && lastPicked && (
             <motion.div
               key={`revealed-${lastPicked.team}-${lastPicked.group}`}
-              initial={{ opacity: 0, y: -14, scale: 0.92 }}
+              initial={{ opacity: 0, y: -12, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ type: "spring", stiffness: 280, damping: 18 }}
@@ -879,148 +827,195 @@ export function CricketLottery() {
               />
 
               <div className="relative z-10 flex items-center gap-3.5 w-full sm:w-auto">
-                <motion.div
-                  initial={{ rotate: -35, scale: 0.5 }}
-                  animate={{ rotate: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 12 }}
-                  className="w-11 h-11 rounded-full bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shrink-0 shadow-lg shadow-amber-400/20"
-                >
+                <div className="w-10 h-10 rounded-full bg-amber-400/25 border border-amber-300/60 flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5 text-amber-300" />
-                </motion.div>
-                <div className="min-w-0">
-                  <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300">
-                    {allComplete
-                      ? "Final Pick — All 3 Groups Complete!"
-                      : "Official Draw Reveal"}
-                  </p>
-                  <p className="text-base sm:text-2xl font-black text-white break-words whitespace-normal leading-snug">
-                    {lastPicked.team}{" "}
-                    <span className="text-slate-400 font-normal">→</span>{" "}
-                    <span className={GROUP_META[lastPicked.group].text}>
-                      {GROUP_META[lastPicked.group].name}
-                    </span>
-                  </p>
                 </div>
+                <p className="font-display text-base sm:text-2xl font-extrabold text-white break-words whitespace-normal leading-snug">
+                  {lastPicked.team}{" "}
+                  <span className="text-slate-400 font-normal mx-1">→</span>{" "}
+                  <span className={GROUP_META[lastPicked.group].text}>
+                    {GROUP_META[lastPicked.group].name}
+                  </span>
+                </p>
               </div>
-              {allComplete && (
-                <button
-                  onClick={handleShareWhatsApp}
-                  className="relative z-10 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-extrabold transition cursor-pointer shadow-lg"
-                >
-                  <Share2 className="w-4 h-4" />
-                  Send Final Draw to WhatsApp
-                </button>
-              )}
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Main 2-Column Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-          {/* Left: 9 Teams Pool & Host Controls */}
-          <section className="lg:col-span-5 bg-slate-950/70 border border-white/15 rounded-2xl p-4 sm:p-5 flex flex-col gap-4 sm:gap-5 backdrop-blur-xl shadow-2xl">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-400 shrink-0" />
-                <h2 className="text-base sm:text-lg font-bold text-white">
-                  Teams Pool ({remainingTeams.length}/9 left)
-                </h2>
-              </div>
+        {/* Groups Board (Prominent for both Viewers and Host) */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+          {(["A", "B", "C"] as GroupId[]).map((g) => {
+            const meta = GROUP_META[g];
+            const groupTeams = groups[g];
+            const isTarget =
+              !allComplete && activeGroup === g && phase !== "setup";
 
-              {isRoomHost && phase === "setup" && (
-                <button
-                  onClick={() => {
-                    setBulkText(teams.join("\n"));
-                    setBulkModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
-                >
-                  <ClipboardPaste className="w-3.5 h-3.5" />
-                  Paste 9
-                </button>
-              )}
-
-              {isRoomHost && phase !== "setup" && totalDrawn === 0 && (
-                <button
-                  onClick={handleEditTeams}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Edit Teams
-                </button>
-              )}
-            </div>
-
-            {/* 9 Teams Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 gap-2">
-              {teams.map((team, idx) => {
-                const pickedGroup = assignedMap.get(team);
-                const isHighlighted =
-                  phase === "spinning" && highlightedTeam === team;
-
-                if (isRoomHost && phase === "setup") {
-                  return (
-                    <div key={idx} className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
-                        {idx + 1}.
-                      </span>
-                      <input
-                        type="text"
-                        value={team}
-                        onChange={(e) => handleTeamChange(idx, e.target.value)}
-                        maxLength={32}
-                        className="w-full bg-slate-900/90 border border-white/15 focus:border-amber-400 rounded-xl pl-7 pr-2 py-2.5 text-xs sm:text-sm font-bold text-white outline-none transition"
-                        placeholder={`Team ${idx + 1}`}
-                      />
-                    </div>
-                  );
-                }
-
-                return (
-                  <motion.div
-                    key={`${idx}-${team}`}
-                    layout
-                    animate={isHighlighted ? { scale: 1.05 } : { scale: 1 }}
-                    className={`rounded-xl px-2.5 sm:px-3 py-2.5 border transition flex items-center justify-between gap-1.5 ${
-                      isHighlighted
-                        ? "bg-amber-400 text-slate-950 border-amber-200 shadow-lg shadow-amber-400/50 font-black"
-                        : pickedGroup
-                        ? "bg-white/[0.03] border-white/5 text-slate-500 opacity-50"
-                        : "bg-slate-900/80 border-white/15 text-white font-bold"
-                    }`}
+            return (
+              <div
+                key={g}
+                className={`rounded-2xl p-4 sm:p-5 bg-gradient-to-b ${meta.bg} border ${
+                  isTarget ? `${meta.ring} ring-2 ring-amber-300/50` : meta.ring
+                } backdrop-blur-xl shadow-2xl transition`}
+              >
+                <div className="flex items-center justify-between mb-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${meta.dot}`} />
+                    <h2
+                      className={`font-display text-lg sm:text-xl font-extrabold tracking-tight ${meta.text}`}
+                    >
+                      {meta.name}
+                    </h2>
+                  </div>
+                  <span
+                    className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded-full border ${meta.badge}`}
                   >
-                    <span className="text-[11px] sm:text-xs font-bold break-words whitespace-normal leading-snug">
-                      {team}
-                    </span>
-                    {pickedGroup && (
-                      <span
-                        className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border shrink-0 ${GROUP_META[pickedGroup].badge}`}
-                      >
-                        {pickedGroup}
-                      </span>
-                    )}
-                  </motion.div>
-                );
-              })}
-            </div>
+                    {groupTeams.length}/3
+                  </span>
+                </div>
 
-            {/* Host Draw Controls */}
-            {isRoomHost ? (
-              phase === "setup" ? (
+                <div className="space-y-2.5">
+                  {[0, 1, 2].map((slot) => {
+                    const teamName = groupTeams[slot];
+                    return (
+                      <div
+                        key={slot}
+                        className={`rounded-xl px-3.5 py-3 border flex items-center gap-3 min-h-[52px] transition ${
+                          teamName
+                            ? "bg-slate-950/75 border-white/20 shadow-sm"
+                            : "bg-slate-950/30 border-dashed border-white/10"
+                        }`}
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-xs font-bold shrink-0 ${
+                            teamName ? meta.badge : "bg-white/5 text-slate-600"
+                          }`}
+                        >
+                          {slot + 1}
+                        </span>
+                        {teamName ? (
+                          <motion.span
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 260,
+                              damping: 18,
+                            }}
+                            className="font-display font-bold text-xs sm:text-sm text-white break-words whitespace-normal leading-snug"
+                          >
+                            {teamName}
+                          </motion.span>
+                        ) : (
+                          <span className="text-xs text-slate-600">—</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Teams Pool + Host Controls */}
+        <section className="bg-slate-950/65 border border-white/15 rounded-2xl p-4 sm:p-5 backdrop-blur-xl shadow-2xl space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm sm:text-base font-bold text-slate-200 uppercase tracking-wider">
+              Teams ({remainingTeams.length}/9)
+            </h3>
+
+            {isRoomHost && phase === "setup" && (
+              <button
+                onClick={() => {
+                  setBulkText(teams.join("\n"));
+                  setBulkModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <ClipboardPaste className="w-3.5 h-3.5" />
+                Paste 9
+              </button>
+            )}
+
+            {isRoomHost && phase !== "setup" && totalDrawn === 0 && (
+              <button
+                onClick={handleEditTeams}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-2">
+            {teams.map((team, idx) => {
+              const pickedGroup = assignedMap.get(team);
+              const isHighlighted =
+                phase === "spinning" && highlightedTeam === team;
+
+              if (isRoomHost && phase === "setup") {
+                return (
+                  <div key={idx} className="relative">
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-bold text-slate-500">
+                      {idx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={team}
+                      onChange={(e) => handleTeamChange(idx, e.target.value)}
+                      maxLength={32}
+                      className="w-full bg-slate-900/90 border border-white/15 focus:border-amber-400 rounded-xl pl-7 pr-2 py-2.5 text-xs sm:text-sm font-bold text-white outline-none transition"
+                      placeholder={`Team ${idx + 1}`}
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <motion.div
+                  key={`${idx}-${team}`}
+                  layout
+                  animate={isHighlighted ? { scale: 1.04 } : { scale: 1 }}
+                  className={`rounded-xl px-3 py-2.5 border transition flex items-center justify-between gap-2 ${
+                    isHighlighted
+                      ? "bg-amber-400 text-slate-950 border-amber-200 shadow-lg shadow-amber-400/50 font-extrabold"
+                      : pickedGroup
+                      ? "bg-white/[0.02] border-white/5 text-slate-500 opacity-45"
+                      : "bg-slate-900/75 border-white/15 text-white font-semibold"
+                  }`}
+                >
+                  <span className="font-display text-[11px] sm:text-xs font-bold break-words whitespace-normal leading-snug">
+                    {team}
+                  </span>
+                  {pickedGroup && (
+                    <span
+                      className={`font-mono text-[10px] font-extrabold px-1.5 py-0.5 rounded border shrink-0 ${GROUP_META[pickedGroup].badge}`}
+                    >
+                      {pickedGroup}
+                    </span>
+                  )}
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Host Controls */}
+          {isRoomHost && (
+            <div className="pt-3 border-t border-white/10 space-y-3.5">
+              {phase === "setup" ? (
                 <button
                   onClick={handleLockTeams}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition cursor-pointer"
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-display font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition cursor-pointer"
                 >
                   <Lock className="w-4 h-4" />
-                  Lock Teams & Open Draw
+                  Start Draw
                 </button>
               ) : (
-                <div className="space-y-4 pt-2 border-t border-white/10">
-                  <div>
-                    <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                      1. Select Group for Next Draw
-                    </p>
-                    <div className="grid grid-cols-3 gap-2">
+                <>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    {/* Group Pills */}
+                    <div className="grid grid-cols-3 gap-2 flex-1">
                       {(["A", "B", "C"] as GroupId[]).map((g) => {
                         const count = groups[g].length;
                         const isFull = count >= 3;
@@ -1030,40 +1025,30 @@ export function CricketLottery() {
                             key={g}
                             onClick={() => handleSelectGroup(g)}
                             disabled={isFull || phase === "spinning"}
-                            className={`py-2.5 px-2 sm:px-3 rounded-xl border text-xs sm:text-sm font-bold transition flex flex-col items-center gap-0.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            className={`py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-display font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                               isSelected
                                 ? `bg-gradient-to-b ${GROUP_META[g].bg} ${GROUP_META[g].ring} text-white shadow-lg ${GROUP_META[g].glow}`
                                 : "bg-slate-900/70 border-white/10 text-slate-300 hover:border-white/25"
                             }`}
                           >
                             <span>Group {g}</span>
-                            <span className="text-[11px] font-medium opacity-80">
-                              {isFull ? "Full (3/3)" : `${count}/3`}
+                            <span className="font-mono text-[11px] opacity-75">
+                              {count}/3
                             </span>
                           </button>
                         );
                       })}
                     </div>
-                  </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                        <Timer className="w-3.5 h-3.5 text-amber-400" />
-                        2. Set Time to Reveal
-                      </p>
-                      <span className="text-xs font-mono font-bold text-amber-300">
-                        {spinDurationSec}s
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {/* Timer Pills */}
+                    <div className="flex items-center gap-1.5">
                       {TIMER_PRESETS.map((preset) => (
                         <button
                           key={preset.sec}
                           type="button"
                           disabled={phase === "spinning"}
                           onClick={() => setSpinDurationSec(preset.sec)}
-                          className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer disabled:opacity-40 ${
+                          className={`px-2.5 py-2 rounded-xl text-xs font-mono font-bold border transition cursor-pointer disabled:opacity-40 ${
                             spinDurationSec === preset.sec
                               ? "bg-amber-400 text-slate-950 border-amber-300"
                               : "bg-slate-900/70 text-slate-300 border-white/10 hover:border-white/25"
@@ -1072,177 +1057,81 @@ export function CricketLottery() {
                           {preset.label}
                         </button>
                       ))}
-                      <div className="flex items-center gap-1 ml-auto">
-                        <input
-                          type="number"
-                          min={1}
-                          max={300}
-                          disabled={phase === "spinning"}
-                          value={spinDurationSec}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value, 10);
-                            if (!Number.isNaN(val)) {
-                              setSpinDurationSec(Math.max(1, Math.min(300, val)));
-                            }
-                          }}
-                          className="w-14 sm:w-16 bg-slate-900/90 border border-white/15 focus:border-amber-400 rounded-lg px-2 py-1.5 text-xs font-bold text-white text-center outline-none"
-                        />
-                        <span className="text-[11px] text-slate-400">sec</span>
-                      </div>
+                      <input
+                        type="number"
+                        min={1}
+                        max={300}
+                        disabled={phase === "spinning"}
+                        value={spinDurationSec}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(val)) {
+                            setSpinDurationSec(Math.max(1, Math.min(300, val)));
+                          }
+                        }}
+                        className="w-14 bg-slate-900/90 border border-white/15 focus:border-amber-400 rounded-xl px-2 py-2 text-xs font-mono font-bold text-white text-center outline-none"
+                      />
                     </div>
                   </div>
 
-                  <button
-                    onClick={handleDraw}
-                    disabled={allComplete || phase === "spinning"}
-                    className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 text-slate-950 font-black text-sm sm:text-base tracking-wide flex items-center justify-center gap-2 shadow-xl shadow-amber-500/25 transition cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    <Sparkles className="w-5 h-5" />
-                    {allComplete
-                      ? "All 9 Teams Drawn!"
-                      : phase === "spinning"
-                      ? `Revealing in ${formatCountdown(remainingMs)}...`
-                      : `Draw Team for Group ${activeGroup}`}
-                  </button>
-
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row gap-2.5">
                     <button
-                      onClick={handleUndo}
-                      disabled={history.length === 0 || phase === "spinning"}
-                      className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 border border-white/10 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed"
+                      onClick={handleDraw}
+                      disabled={allComplete || phase === "spinning"}
+                      className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-display font-extrabold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2 shadow-xl shadow-amber-500/25 transition cursor-pointer disabled:cursor-not-allowed"
                     >
-                      <Undo2 className="w-3.5 h-3.5" />
-                      Undo Last
+                      <Sparkles className="w-5 h-5" />
+                      {allComplete
+                        ? "Draw Complete"
+                        : phase === "spinning"
+                        ? formatCountdown(remainingMs)
+                        : `Draw for Group ${activeGroup}`}
                     </button>
-                    <button
-                      onClick={handleResetDraw}
-                      disabled={totalDrawn === 0 || phase === "spinning"}
-                      className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/15 disabled:opacity-40 border border-white/10 hover:border-rose-400/30 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reset Draw
-                    </button>
-                  </div>
-                </div>
-              )
-            ) : (
-              <div className="pt-3 border-t border-white/10 text-xs text-slate-300 flex items-center gap-2">
-                <Radio className="w-4 h-4 text-rose-400 animate-pulse shrink-0" />
-                <span>
-                  {liveStatus === "waiting"
-                    ? "Waiting for host to start the CDPL draw..."
-                    : "Watching live draw — groups update automatically as the host picks each team."}
-                </span>
-              </div>
-            )}
-          </section>
 
-          {/* Right: Group A, B, C Cards */}
-          <section className="lg:col-span-7 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
-            {(["A", "B", "C"] as GroupId[]).map((g) => {
-              const meta = GROUP_META[g];
-              const groupTeams = groups[g];
-              const isTarget =
-                !allComplete && activeGroup === g && phase !== "setup";
-
-              return (
-                <div
-                  key={g}
-                  className={`rounded-2xl p-4 sm:p-5 bg-gradient-to-b ${meta.bg} border ${
-                    isTarget ? `${meta.ring} ring-2 ring-amber-300/50` : meta.ring
-                  } backdrop-blur-xl flex flex-col justify-between transition shadow-2xl`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-3 sm:mb-4">
-                      <h3 className={`text-base sm:text-lg font-black tracking-tight ${meta.text}`}>
-                        {meta.name}
-                      </h3>
-                      <span
-                        className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${meta.badge}`}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={handleUndo}
+                        disabled={history.length === 0 || phase === "spinning"}
+                        className="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-35 border border-white/10 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed"
                       >
-                        {groupTeams.length}/3
-                      </span>
-                    </div>
-
-                    <div className="space-y-2.5 sm:space-y-3">
-                      {[0, 1, 2].map((slot) => {
-                        const teamName = groupTeams[slot];
-                        return (
-                          <div
-                            key={slot}
-                            className={`rounded-xl px-3 py-3 sm:py-3.5 border flex items-center gap-2.5 sm:gap-3 min-h-[48px] sm:min-h-[54px] transition ${
-                              teamName
-                                ? "bg-slate-950/75 border-white/20 shadow-sm"
-                                : "bg-slate-950/35 border-dashed border-white/15"
-                            }`}
-                          >
-                            <span
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                                teamName ? meta.badge : "bg-white/5 text-slate-500"
-                              }`}
-                            >
-                              {slot + 1}
-                            </span>
-                            {teamName ? (
-                              <motion.span
-                                initial={{ opacity: 0, x: -10, scale: 0.92 }}
-                                animate={{ opacity: 1, x: 0, scale: 1 }}
-                                transition={{ type: "spring", stiffness: 260, damping: 18 }}
-                                className="font-extrabold text-xs sm:text-sm text-white break-words whitespace-normal leading-snug"
-                              >
-                                {teamName}
-                              </motion.span>
-                            ) : (
-                              <span className="text-xs font-medium text-slate-400/70">
-                                Empty slot
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
+                        <Undo2 className="w-4 h-4" />
+                        Undo
+                      </button>
+                      <button
+                        onClick={handleResetDraw}
+                        disabled={totalDrawn === 0 || phase === "spinning"}
+                        className="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-white/5 hover:bg-rose-500/15 disabled:opacity-35 border border-white/10 hover:border-rose-400/30 text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Reset
+                      </button>
                     </div>
                   </div>
+                </>
+              )}
+            </div>
+          )}
+        </section>
 
-                  {isTarget && (
-                    <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-white/10 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-center text-amber-200">
-                      Active Draw Target
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        </div>
-
-        {/* Bottom Action Bar (Share, Poster JPG, Fixed Viewer Link) */}
-        <footer className="bg-slate-950/75 border border-white/15 rounded-2xl p-3.5 sm:p-4 backdrop-blur-xl shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-slate-400 flex items-center gap-2">
-            <Radio className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="truncate">
-              Fixed Viewer Link:{" "}
-              <strong className="text-slate-200 font-mono">
-                {viewerUrl}
-              </strong>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+        {/* Clean Bottom Action Bar */}
+        <footer className="bg-slate-950/70 border border-white/15 rounded-2xl p-3 sm:p-4 backdrop-blur-xl shadow-2xl">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2.5">
             <button
               onClick={handleCopyViewerLink}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer"
             >
               {copiedLink ? (
                 <Check className="w-4 h-4 text-emerald-400 shrink-0" />
               ) : (
                 <Copy className="w-4 h-4 shrink-0" />
               )}
-              <span>{copiedLink ? "Copied Link" : "Copy Viewer Link"}</span>
+              <span>{copiedLink ? "Copied" : "Copy Link"}</span>
             </button>
 
             <button
               onClick={handlePreviewPoster}
               disabled={isExporting}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 text-xs sm:text-sm font-semibold transition cursor-pointer disabled:opacity-50"
             >
               <Eye className="w-4 h-4 shrink-0" />
               <span>Preview JPG</span>
@@ -1251,7 +1140,7 @@ export function CricketLottery() {
             <button
               onClick={handleDownloadJpg}
               disabled={isExporting}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg shadow-amber-500/25 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>Download JPG</span>
@@ -1260,10 +1149,10 @@ export function CricketLottery() {
             <button
               onClick={handleShareWhatsApp}
               disabled={isExporting}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-extrabold transition shadow-lg shadow-emerald-500/25 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-extrabold transition shadow-lg shadow-emerald-500/25 cursor-pointer disabled:opacity-50"
             >
               <Share2 className="w-4 h-4 shrink-0" />
-              <span>Share to WhatsApp</span>
+              <span>WhatsApp</span>
             </button>
           </div>
         </footer>
@@ -1285,7 +1174,7 @@ export function CricketLottery() {
               className="bg-slate-900 border border-white/15 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
                   <KeyRound className="w-5 h-5 text-amber-400" />
                   Host Login
                 </h3>
@@ -1297,9 +1186,6 @@ export function CricketLottery() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="text-xs text-slate-400">
-                Enter the CDPL host password to control the live draw.
-              </p>
               <input
                 type="password"
                 autoFocus
@@ -1308,7 +1194,7 @@ export function CricketLottery() {
                   setPasswordInput(e.target.value);
                   setPasswordError(null);
                 }}
-                placeholder="Enter host password"
+                placeholder="Host password"
                 className="w-full bg-slate-950 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
               />
               {passwordError && (
@@ -1328,7 +1214,7 @@ export function CricketLottery() {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
                 >
-                  Unlock Host
+                  Unlock
                 </button>
               </div>
             </form>
@@ -1347,7 +1233,9 @@ export function CricketLottery() {
           >
             <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-md w-full p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white">Paste 9 Team Names</h3>
+                <h3 className="font-display text-lg font-bold text-white">
+                  Paste 9 Teams
+                </h3>
                 <button
                   onClick={() => setBulkModalOpen(false)}
                   className="text-slate-400 hover:text-white cursor-pointer"
@@ -1355,9 +1243,6 @@ export function CricketLottery() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="text-xs text-slate-400">
-                Enter one team name per line (exactly 9 unique teams).
-              </p>
               <textarea
                 rows={9}
                 value={bulkText}
@@ -1375,7 +1260,7 @@ export function CricketLottery() {
                   onClick={handleApplyBulkTeams}
                   className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
                 >
-                  Apply Teams
+                  Apply
                 </button>
               </div>
             </div>
@@ -1401,8 +1286,8 @@ export function CricketLottery() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-sm sm:text-base font-bold text-white">
-                  CDPL Cricket Poster JPG Preview
+                <h3 className="font-display text-sm sm:text-base font-bold text-white">
+                  CDPL Poster Preview
                 </h3>
                 <button
                   onClick={() => {
@@ -1432,7 +1317,7 @@ export function CricketLottery() {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 text-xs sm:text-sm font-bold cursor-pointer"
                 >
                   <Share2 className="w-4 h-4" />
-                  Share to WhatsApp
+                  WhatsApp
                 </button>
               </div>
             </div>
