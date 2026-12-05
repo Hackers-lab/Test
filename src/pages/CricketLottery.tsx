@@ -16,6 +16,7 @@ import {
   X,
   Timer,
   KeyRound,
+  CalendarClock,
 } from "lucide-react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -49,6 +50,7 @@ interface RoomState {
   lastPicked: PickRecord | null;
   revealEndsAt: number | null;
   spinDurationSec: number;
+  scheduledAt?: number | null;
   hostKey: string;
   updatedAt: number;
 }
@@ -150,6 +152,19 @@ function formatCountdown(ms: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+function formatScheduleCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const hms = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(
+    2,
+    "0"
+  )}:${String(secs).padStart(2, "0")}`;
+  return days > 0 ? `${days}d ${hms}` : hms;
+}
+
 export function CricketLottery() {
   const [teams, setTeams] = useState<string[]>(DEFAULT_TEAMS);
   const [groups, setGroups] = useState<LotteryGroups>({ A: [], B: [], C: [] });
@@ -163,6 +178,11 @@ export function CricketLottery() {
   const [spinDurationSec, setSpinDurationSec] = useState<number>(10);
   const [revealEndsAt, setRevealEndsAt] = useState<number | null>(null);
   const [remainingMs, setRemainingMs] = useState<number>(0);
+
+  // Scheduled draw start state
+  const [scheduledAt, setScheduledAt] = useState<number | null>(null);
+  const [scheduleInput, setScheduleInput] = useState<string>("");
+  const [scheduleLeftMs, setScheduleLeftMs] = useState<number>(0);
 
   // Fireworks trigger counter
   const [fireworkKey, setFireworkKey] = useState(0);
@@ -230,6 +250,7 @@ export function CricketLottery() {
           setActiveGroup(data.activeGroup);
           setHighlightedTeam(data.highlightedTeam ?? null);
           setLastPicked(data.lastPicked ?? null);
+          setScheduledAt(data.scheduledAt ?? null);
           const dur =
             typeof data.spinDurationSec === "number" ? data.spinDurationSec : 10;
           setSpinDurationSec(dur);
@@ -374,6 +395,20 @@ export function CricketLottery() {
   const totalDrawn = groups.A.length + groups.B.length + groups.C.length;
   const allComplete = totalDrawn === 9;
 
+  // Tick scheduled draw countdown when scheduledAt is set and draw hasn't started
+  useEffect(() => {
+    if (!scheduledAt || totalDrawn > 0 || phase === "spinning") {
+      setScheduleLeftMs(0);
+      return;
+    }
+    const update = () => {
+      setScheduleLeftMs(Math.max(0, scheduledAt - Date.now()));
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [scheduledAt, totalDrawn, phase]);
+
   const pushRoomState = async (next: Partial<RoomState>) => {
     if (!isRoomHost) return;
 
@@ -392,6 +427,8 @@ export function CricketLottery() {
       revealEndsAt:
         next.revealEndsAt !== undefined ? next.revealEndsAt : revealEndsAt,
       spinDurationSec: next.spinDurationSec ?? spinDurationSec,
+      scheduledAt:
+        next.scheduledAt !== undefined ? next.scheduledAt : scheduledAt,
       hostKey: FIXED_HOST_KEY,
       updatedAt: Date.now(),
     };
@@ -441,6 +478,28 @@ export function CricketLottery() {
   const handleLockHost = () => {
     sessionStorage.removeItem("cdpl_host_unlocked");
     setIsRoomHost(false);
+  };
+
+  const handleSetSchedule = async () => {
+    if (!scheduleInput) {
+      showToast("Pick a date & time first.");
+      return;
+    }
+    const ts = new Date(scheduleInput).getTime();
+    if (Number.isNaN(ts) || ts <= Date.now()) {
+      showToast("Please choose a future date & time.");
+      return;
+    }
+    setScheduledAt(ts);
+    await pushRoomState({ scheduledAt: ts });
+    showToast("Draw start time scheduled!");
+  };
+
+  const handleClearSchedule = async () => {
+    setScheduledAt(null);
+    setScheduleInput("");
+    await pushRoomState({ scheduledAt: null });
+    showToast("Schedule cleared.");
   };
 
   const handleCopyViewerLink = async () => {
@@ -925,8 +984,48 @@ export function CricketLottery() {
           )}
         </AnimatePresence>
 
-        {/* Teams Pool + Host Controls (Top for zero-scroll Draw & live shuffle visibility) */}
-        <section className="bg-slate-950/65 border border-white/15 rounded-2xl p-4 sm:p-5 backdrop-blur-xl shadow-2xl space-y-4">
+        {/* Scheduled Draw Countdown Banner (Visible to Viewers & Host before draw starts) */}
+        {scheduledAt && totalDrawn === 0 && phase !== "spinning" && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-slate-950/80 border border-amber-400/50 rounded-2xl px-4 py-3.5 sm:px-6 sm:py-4 backdrop-blur-xl shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <CalendarClock className="w-5 h-5 text-amber-300" />
+              </div>
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                  Draw Scheduled
+                </p>
+                <p className="font-display text-sm sm:text-base font-bold text-white">
+                  {new Date(scheduledAt).toLocaleString(undefined, {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              </div>
+            </div>
+
+            <div className="px-4 py-2 rounded-xl bg-amber-400/15 border border-amber-400/40 font-mono text-lg sm:text-2xl font-extrabold text-amber-300 tracking-wider">
+              {scheduleLeftMs > 0
+                ? formatScheduleCountdown(scheduleLeftMs)
+                : "STARTING NOW"}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Teams Pool + Groups Board (Auto-promotes Groups to top when draw concludes) */}
+        <div className="flex flex-col gap-4 sm:gap-6">
+        <section
+          className={`${
+            allComplete ? "order-2" : "order-1"
+          } bg-slate-950/65 border border-white/15 rounded-2xl p-4 sm:p-5 backdrop-blur-xl shadow-2xl space-y-4`}
+        >
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm sm:text-base font-bold text-slate-200 uppercase tracking-wider">
               Teams ({remainingTeams.length}/9)
@@ -1011,6 +1110,40 @@ export function CricketLottery() {
           {/* Host Controls */}
           {isRoomHost && (
             <div className="pt-3 border-t border-white/10 space-y-3.5">
+              {/* Schedule Draw Start (Available before first pick) */}
+              {totalDrawn === 0 && phase !== "spinning" && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white/[0.03] border border-white/10 rounded-xl p-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-amber-300 px-1 shrink-0">
+                    <CalendarClock className="w-4 h-4" />
+                    <span>Schedule</span>
+                  </div>
+                  <input
+                    type="datetime-local"
+                    value={scheduleInput}
+                    onChange={(e) => setScheduleInput(e.target.value)}
+                    className="flex-1 bg-slate-900/90 border border-white/15 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none [color-scheme:dark]"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleSetSchedule}
+                      className="flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition"
+                    >
+                      Set Time
+                    </button>
+                    {scheduledAt && (
+                      <button
+                        type="button"
+                        onClick={handleClearSchedule}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/20 text-slate-200 text-xs font-semibold cursor-pointer transition"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {phase === "setup" ? (
                 <button
                   onClick={handleLockTeams}
@@ -1121,8 +1254,12 @@ export function CricketLottery() {
           )}
         </section>
 
-        {/* Groups Board */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+        {/* Groups Board (Moves to top automatically once all 9 teams are drawn) */}
+        <section
+          className={`${
+            allComplete ? "order-1" : "order-2"
+          } grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5`}
+        >
           {(["A", "B", "C"] as GroupId[]).map((g) => {
             const meta = GROUP_META[g];
             const groupTeams = groups[g];
@@ -1195,6 +1332,7 @@ export function CricketLottery() {
             );
           })}
         </section>
+        </div>
 
         {/* Clean Bottom Action Bar */}
         <footer className="bg-slate-950/70 border border-white/15 rounded-2xl p-3 sm:p-4 backdrop-blur-xl shadow-2xl">
