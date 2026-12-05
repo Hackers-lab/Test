@@ -842,82 +842,7 @@ export function CricketLottery() {
           )}
         </AnimatePresence>
 
-        {/* Groups Board (Prominent for both Viewers and Host) */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
-          {(["A", "B", "C"] as GroupId[]).map((g) => {
-            const meta = GROUP_META[g];
-            const groupTeams = groups[g];
-            const isTarget =
-              !allComplete && activeGroup === g && phase !== "setup";
-
-            return (
-              <div
-                key={g}
-                className={`rounded-2xl p-4 sm:p-5 bg-gradient-to-b ${meta.bg} border ${
-                  isTarget ? `${meta.ring} ring-2 ring-amber-300/50` : meta.ring
-                } backdrop-blur-xl shadow-2xl transition`}
-              >
-                <div className="flex items-center justify-between mb-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full ${meta.dot}`} />
-                    <h2
-                      className={`font-display text-lg sm:text-xl font-extrabold tracking-tight ${meta.text}`}
-                    >
-                      {meta.name}
-                    </h2>
-                  </div>
-                  <span
-                    className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded-full border ${meta.badge}`}
-                  >
-                    {groupTeams.length}/3
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {[0, 1, 2].map((slot) => {
-                    const teamName = groupTeams[slot];
-                    return (
-                      <div
-                        key={slot}
-                        className={`rounded-xl px-3.5 py-3 border flex items-center gap-3 min-h-[52px] transition ${
-                          teamName
-                            ? "bg-slate-950/75 border-white/20 shadow-sm"
-                            : "bg-slate-950/30 border-dashed border-white/10"
-                        }`}
-                      >
-                        <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-xs font-bold shrink-0 ${
-                            teamName ? meta.badge : "bg-white/5 text-slate-600"
-                          }`}
-                        >
-                          {slot + 1}
-                        </span>
-                        {teamName ? (
-                          <motion.span
-                            initial={{ opacity: 0, x: -8 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 260,
-                              damping: 18,
-                            }}
-                            className="font-display font-bold text-xs sm:text-sm text-white break-words whitespace-normal leading-snug"
-                          >
-                            {teamName}
-                          </motion.span>
-                        ) : (
-                          <span className="text-xs text-slate-600">—</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        {/* Teams Pool + Host Controls */}
+        {/* Teams Pool + Host Controls (Top for zero-scroll Draw & live shuffle visibility) */}
         <section className="bg-slate-950/65 border border-white/15 rounded-2xl p-4 sm:p-5 backdrop-blur-xl shadow-2xl space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display text-sm sm:text-base font-bold text-slate-200 uppercase tracking-wider">
@@ -1111,6 +1036,81 @@ export function CricketLottery() {
               )}
             </div>
           )}
+        </section>
+
+        {/* Groups Board */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
+          {(["A", "B", "C"] as GroupId[]).map((g) => {
+            const meta = GROUP_META[g];
+            const groupTeams = groups[g];
+            const isTarget =
+              !allComplete && activeGroup === g && phase !== "setup";
+
+            return (
+              <div
+                key={g}
+                className={`rounded-2xl p-4 sm:p-5 bg-gradient-to-b ${meta.bg} border ${
+                  isTarget ? `${meta.ring} ring-2 ring-amber-300/50` : meta.ring
+                } backdrop-blur-xl shadow-2xl transition`}
+              >
+                <div className="flex items-center justify-between mb-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${meta.dot}`} />
+                    <h2
+                      className={`font-display text-lg sm:text-xl font-extrabold tracking-tight ${meta.text}`}
+                    >
+                      {meta.name}
+                    </h2>
+                  </div>
+                  <span
+                    className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded-full border ${meta.badge}`}
+                  >
+                    {groupTeams.length}/3
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {[0, 1, 2].map((slot) => {
+                    const teamName = groupTeams[slot];
+                    return (
+                      <div
+                        key={slot}
+                        className={`rounded-xl px-3.5 py-3 border flex items-center gap-3 min-h-[52px] transition ${
+                          teamName
+                            ? "bg-slate-950/75 border-white/20 shadow-sm"
+                            : "bg-slate-950/30 border-dashed border-white/10"
+                        }`}
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-xs font-bold shrink-0 ${
+                            teamName ? meta.badge : "bg-white/5 text-slate-600"
+                          }`}
+                        >
+                          {slot + 1}
+                        </span>
+                        {teamName ? (
+                          <motion.span
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 260,
+                              damping: 18,
+                            }}
+                            className="font-display font-bold text-xs sm:text-sm text-white break-words whitespace-normal leading-snug"
+                          >
+                            {teamName}
+                          </motion.span>
+                        ) : (
+                          <span className="text-xs text-slate-600">—</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </section>
 
         {/* Clean Bottom Action Bar */}
