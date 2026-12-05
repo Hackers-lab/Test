@@ -228,23 +228,37 @@ export function CricketLottery() {
           setGroups(data.groups);
           setHistory(data.history || []);
           setActiveGroup(data.activeGroup);
-          setPhase((prev) => {
-            if (
-              prev === "spinning" &&
-              (data.phase === "revealed" || data.phase === "completed")
-            ) {
-              setFireworkKey((k) => k + 1);
-            }
-            return data.phase;
-          });
           setHighlightedTeam(data.highlightedTeam ?? null);
           setLastPicked(data.lastPicked ?? null);
-
           const dur =
             typeof data.spinDurationSec === "number" ? data.spinDurationSec : 10;
           setSpinDurationSec(dur);
+
+          // Host recovering from a refreshed/closed tab mid-spin: reset orphaned spin
+          if (isRoomHost && data.phase === "spinning") {
+            lastRemoteSpinTokenRef.current = null;
+            setPhase("ready");
+            setRevealEndsAt(null);
+            setHighlightedTeam(null);
+            void setDoc(doc(db, "lottery_rooms", FIXED_ROOM_ID), {
+              ...data,
+              phase: "ready",
+              revealEndsAt: null,
+              highlightedTeam: null,
+              updatedAt: Date.now(),
+            });
+            return;
+          }
+
           if (data.phase === "spinning") {
             const token = data.revealEndsAt ?? data.updatedAt;
+            const expiredKey = `cdpl_spin_expired_${token}`;
+            if (sessionStorage.getItem(expiredKey) === "1") {
+              setPhase("ready");
+              setRevealEndsAt(null);
+              return;
+            }
+            setPhase("spinning");
             if (lastRemoteSpinTokenRef.current !== token) {
               lastRemoteSpinTokenRef.current = token;
               setRevealEndsAt(Date.now() + dur * 1000);
@@ -252,6 +266,15 @@ export function CricketLottery() {
           } else {
             lastRemoteSpinTokenRef.current = null;
             setRevealEndsAt(null);
+            setPhase((prev) => {
+              if (
+                prev === "spinning" &&
+                (data.phase === "revealed" || data.phase === "completed")
+              ) {
+                setFireworkKey((k) => k + 1);
+              }
+              return data.phase;
+            });
           }
         }
       },
@@ -286,8 +309,21 @@ export function CricketLottery() {
 
     const totalMs = Math.max(1000, spinDurationSec * 1000);
     const tick = () => {
-      const left = Math.min(totalMs, Math.max(0, revealEndsAt - Date.now()));
+      const now = Date.now();
+      const left = Math.min(totalMs, Math.max(0, revealEndsAt - now));
       setRemainingMs(left);
+
+      // Guard: if a viewer's countdown finished >2.5s ago and host never resolved, exit spin cleanly
+      if (!isRoomHost && now - revealEndsAt > 2500) {
+        if (lastRemoteSpinTokenRef.current !== null) {
+          sessionStorage.setItem(
+            `cdpl_spin_expired_${lastRemoteSpinTokenRef.current}`,
+            "1"
+          );
+        }
+        setPhase("ready");
+        setRevealEndsAt(null);
+      }
     };
     tick();
     const countdownId = window.setInterval(tick, 100);
@@ -325,7 +361,7 @@ export function CricketLottery() {
         shuffleTimeoutRef.current = null;
       }
     };
-  }, [phase, revealEndsAt, spinDurationSec, remainingTeams]);
+  }, [phase, revealEndsAt, spinDurationSec, remainingTeams, isRoomHost]);
 
   useEffect(() => {
     return () => {
@@ -380,6 +416,26 @@ export function CricketLottery() {
     setHostModalOpen(false);
     setPasswordInput("");
     setPasswordError(null);
+
+    if (phase === "spinning") {
+      setPhase("ready");
+      setRevealEndsAt(null);
+      setHighlightedTeam(null);
+      void setDoc(doc(db, "lottery_rooms", FIXED_ROOM_ID), {
+        tournamentName: TOURNAMENT_TITLE,
+        teams,
+        groups,
+        history,
+        activeGroup,
+        phase: "ready",
+        highlightedTeam: null,
+        lastPicked,
+        revealEndsAt: null,
+        spinDurationSec,
+        hostKey: FIXED_HOST_KEY,
+        updatedAt: Date.now(),
+      });
+    }
   };
 
   const handleLockHost = () => {
