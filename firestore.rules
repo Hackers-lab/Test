@@ -174,5 +174,23 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
     }
+
+    match /lottery_rooms/{roomId} {
+      function isValidLotteryRoom(data) {
+        return data.keys().hasAll(['tournamentName', 'teams', 'groups', 'activeGroup', 'phase', 'hostKey', 'updatedAt'])
+          && data.tournamentName is string && data.tournamentName.size() > 0 && data.tournamentName.size() <= 100
+          && data.teams is list && data.teams.size() == 9
+          && data.groups is map
+          && data.activeGroup in ['A', 'B', 'C']
+          && data.phase in ['setup', 'ready', 'spinning', 'revealed', 'completed']
+          && data.hostKey is string && data.hostKey.size() >= 8 && data.hostKey.size() <= 128
+          && data.updatedAt is number;
+      }
+
+      allow read: if true;
+      allow create: if isValidId(roomId) && isValidLotteryRoom(incoming());
+      allow update: if isValidId(roomId) && isValidLotteryRoom(incoming())
+        && incoming().hostKey == existing().hostKey;
+    }
   }
 }

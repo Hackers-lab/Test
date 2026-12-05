@@ -22,6 +22,7 @@ import { Support } from "./pages/Support";
 import { About } from "./pages/About";
 import { Settings } from "./pages/Settings";
 import { Portals } from "./pages/Portals";
+import { CricketLottery } from "./pages/CricketLottery";
 import heroWorkspaceImg from "./assets/images/hero_grid_workspace_1795019969346.jpg";
 import { collection, query, onSnapshot } from "firebase/firestore";
 import { db } from "./lib/firebase";
@@ -505,6 +506,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/cdpl" element={<CricketLottery />} />
+        <Route path="/cricket-draw" element={<CricketLottery />} />
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="tools" element={<Tools />} />
