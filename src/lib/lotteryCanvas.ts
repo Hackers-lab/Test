@@ -360,17 +360,17 @@ async function renderPosterCanvas(
   ctx.fillStyle = "#fbbf24";
   ctx.font = "800 14px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   ctx.fillText(
-    "CDPL OFFICIAL GROUP LOTTERY DRAW  •  CHANCHAL DIVISION PREMIER LEAGUE",
+    "CDPL 2027 OFFICIAL GROUP LOTTERY DRAW  •  CHANCHAL DIVISION PREMIER LEAGUE, 2027",
     textX,
     headerY + 18
   );
 
   // Main Tournament Name
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 44px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.font = "900 40px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   const safeTitle = truncateText(
     ctx,
-    options.tournamentName.trim() || "CDPL Online Draw",
+    options.tournamentName.trim() || "CHANCHAL DIVISION PREMIER LEAGUE, 2027",
     logoImg ? width - 300 : width - 140
   );
   ctx.fillText(safeTitle, textX, headerY + 62);
@@ -508,7 +508,7 @@ async function renderPosterCanvas(
   ctx.font = "700 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "CDPL • Fair Random Group Lottery • wbtools.co.in/cdpl",
+    "CDPL 2027 • Fair Random Group Lottery • wbtools.co.in/cdpl",
     width / 2,
     height - 56
   );

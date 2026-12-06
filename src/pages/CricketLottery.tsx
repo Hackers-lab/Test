@@ -39,6 +39,11 @@ interface PickRecord {
   auto?: boolean;
 }
 
+interface SpinStep {
+  team: string;
+  atMs: number;
+}
+
 interface RoomState {
   tournamentName: string;
   teams: string[];
@@ -50,6 +55,7 @@ interface RoomState {
   lastPicked: PickRecord | null;
   revealEndsAt: number | null;
   spinDurationSec: number;
+  spinPlan?: SpinStep[] | null;
   scheduledAt?: number | null;
   hostKey: string;
   updatedAt: number;
@@ -59,9 +65,9 @@ const FIXED_ROOM_ID = "CDPL-LIVE";
 const FIXED_HOST_KEY = "cdpl-official-host-2026";
 const HOST_PASSWORD =
   (import.meta.env.VITE_CDPL_HOST_PASSWORD as string | undefined)?.trim() ||
-  "CDPL2026";
+  "CDPL2027";
 
-const TOURNAMENT_TITLE = "CHANCHAL DIVISION PREMIER LEAGUE";
+const TOURNAMENT_TITLE = "CHANCHAL DIVISION PREMIER LEAGUE, 2027";
 
 const DEFAULT_TEAMS = [
   "CHANCHAL DIVISION",
@@ -136,6 +142,34 @@ function pickRandomDifferent(pool: string[], current: string | null): string {
   return pickCryptoRandom(source);
 }
 
+function buildSpinPlan(
+  pool: string[],
+  durationMs: number
+): { winner: string; plan: SpinStep[] } {
+  const winner = pickCryptoRandom(pool);
+  const plan: SpinStep[] = [];
+  let atMs = 0;
+  let prev: string | null = null;
+  const cutoff = Math.max(0, durationMs - 320);
+
+  while (atMs < cutoff) {
+    const team = pickRandomDifferent(pool, prev);
+    plan.push({ team, atMs });
+    prev = team;
+    const progress = Math.min(1, Math.max(0, atMs / Math.max(1, durationMs)));
+    const baseDelay = 135 + Math.pow(progress, 2.2) * 300;
+    const jitter = (Math.random() - 0.3) * 140;
+    atMs += Math.max(95, Math.round(baseDelay + jitter));
+  }
+
+  // Guarantee the final highlighted team in the plan is the exact selected winner
+  if (plan.length === 0 || plan[plan.length - 1].team !== winner) {
+    plan.push({ team: winner, atMs: Math.max(0, durationMs - 260) });
+  }
+
+  return { winner, plan };
+}
+
 function getNextAvailableGroup(
   groups: LotteryGroups,
   preferred: GroupId
@@ -178,6 +212,7 @@ export function CricketLottery() {
   const [spinDurationSec, setSpinDurationSec] = useState<number>(10);
   const [revealEndsAt, setRevealEndsAt] = useState<number | null>(null);
   const [remainingMs, setRemainingMs] = useState<number>(0);
+  const [spinPlan, setSpinPlan] = useState<SpinStep[] | null>(null);
 
   // Scheduled draw start state
   const [scheduledAt, setScheduledAt] = useState<number | null>(null);
@@ -215,7 +250,7 @@ export function CricketLottery() {
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = "CDPL Online Draw";
+    document.title = "CDPL 2027 Online Draw";
     return () => {
       document.title = prevTitle;
     };
@@ -251,6 +286,7 @@ export function CricketLottery() {
           setHighlightedTeam(data.highlightedTeam ?? null);
           setLastPicked(data.lastPicked ?? null);
           setScheduledAt(data.scheduledAt ?? null);
+          setSpinPlan(data.spinPlan ?? null);
           const dur =
             typeof data.spinDurationSec === "number" ? data.spinDurationSec : 10;
           setSpinDurationSec(dur);
@@ -260,11 +296,13 @@ export function CricketLottery() {
             lastRemoteSpinTokenRef.current = null;
             setPhase("ready");
             setRevealEndsAt(null);
+            setSpinPlan(null);
             setHighlightedTeam(null);
             void setDoc(doc(db, "lottery_rooms", FIXED_ROOM_ID), {
               ...data,
               phase: "ready",
               revealEndsAt: null,
+              spinPlan: null,
               highlightedTeam: null,
               updatedAt: Date.now(),
             });
@@ -282,11 +320,19 @@ export function CricketLottery() {
             setPhase("spinning");
             if (lastRemoteSpinTokenRef.current !== token) {
               lastRemoteSpinTokenRef.current = token;
-              setRevealEndsAt(Date.now() + dur * 1000);
+              const now = Date.now();
+              const durMs = dur * 1000;
+              // If device clocks are within 90s, fast-forward elapsed time so late/woken tabs don't restart a full countdown
+              const elapsed =
+                Math.abs(now - data.updatedAt) < 90000
+                  ? Math.max(0, Math.min(durMs - 300, now - data.updatedAt))
+                  : 0;
+              setRevealEndsAt(now + (durMs - elapsed));
             }
           } else {
             lastRemoteSpinTokenRef.current = null;
             setRevealEndsAt(null);
+            setSpinPlan(null);
             setPhase((prev) => {
               if (
                 prev === "spinning" &&
@@ -321,7 +367,7 @@ export function CricketLottery() {
     [teams, assignedMap]
   );
 
-  // Dynamic random-speed decelerating shuffle + countdown
+  // Synchronized shuffle playback + countdown across Host and all Viewers
   useEffect(() => {
     if (phase !== "spinning" || !revealEndsAt) {
       setRemainingMs(0);
@@ -334,8 +380,24 @@ export function CricketLottery() {
       const left = Math.min(totalMs, Math.max(0, revealEndsAt - now));
       setRemainingMs(left);
 
-      // Guard: if a viewer's countdown finished >2.5s ago and host never resolved, exit spin cleanly
-      if (!isRoomHost && now - revealEndsAt > 2500) {
+      if (spinPlan && spinPlan.length > 0) {
+        const elapsed = totalMs - left;
+        let currentStep = spinPlan[0];
+        for (let i = 0; i < spinPlan.length; i++) {
+          if (spinPlan[i].atMs <= elapsed) {
+            currentStep = spinPlan[i];
+          } else {
+            break;
+          }
+        }
+        if (currentStep && lastHighlightRef.current !== currentStep.team) {
+          lastHighlightRef.current = currentStep.team;
+          setHighlightedTeam(currentStep.team);
+        }
+      }
+
+      // Guard: if a viewer's countdown finished >5s ago and host never resolved, exit spin cleanly
+      if (!isRoomHost && now - revealEndsAt > 5000) {
         if (lastRemoteSpinTokenRef.current !== null) {
           sessionStorage.setItem(
             `cdpl_spin_expired_${lastRemoteSpinTokenRef.current}`,
@@ -347,42 +409,12 @@ export function CricketLottery() {
       }
     };
     tick();
-    const countdownId = window.setInterval(tick, 100);
-
-    let cancelled = false;
-    const pool = [...remainingTeams];
-
-    const scheduleShuffle = () => {
-      if (cancelled || pool.length === 0) return;
-      const now = Date.now();
-      const left = Math.min(totalMs, Math.max(0, revealEndsAt - now));
-      if (left <= 80) return;
-
-      const nextTeam = pickRandomDifferent(pool, lastHighlightRef.current);
-      lastHighlightRef.current = nextTeam;
-      setHighlightedTeam(nextTeam);
-
-      const progress = Math.min(1, Math.max(0, 1 - left / totalMs));
-      const baseDelay = 135 + Math.pow(progress, 2.2) * 300;
-      const jitter = (Math.random() - 0.3) * 140;
-      const nextDelay = Math.max(95, Math.min(left - 40, baseDelay + jitter));
-
-      shuffleTimeoutRef.current = window.setTimeout(scheduleShuffle, nextDelay);
-    };
-
-    if (pool.length > 0) {
-      scheduleShuffle();
-    }
+    const countdownId = window.setInterval(tick, 60);
 
     return () => {
-      cancelled = true;
       window.clearInterval(countdownId);
-      if (shuffleTimeoutRef.current) {
-        window.clearTimeout(shuffleTimeoutRef.current);
-        shuffleTimeoutRef.current = null;
-      }
     };
-  }, [phase, revealEndsAt, spinDurationSec, remainingTeams, isRoomHost]);
+  }, [phase, revealEndsAt, spinDurationSec, spinPlan, isRoomHost]);
 
   useEffect(() => {
     return () => {
@@ -427,6 +459,7 @@ export function CricketLottery() {
       revealEndsAt:
         next.revealEndsAt !== undefined ? next.revealEndsAt : revealEndsAt,
       spinDurationSec: next.spinDurationSec ?? spinDurationSec,
+      spinPlan: next.spinPlan !== undefined ? next.spinPlan : spinPlan,
       scheduledAt:
         next.scheduledAt !== undefined ? next.scheduledAt : scheduledAt,
       hostKey: FIXED_HOST_KEY,
@@ -578,9 +611,10 @@ export function CricketLottery() {
     const endsAt = Date.now() + durationSec * 1000;
     const pool = [...remainingTeams];
 
-    const initialPick = pickCryptoRandom(pool);
-    lastHighlightRef.current = initialPick;
-    setHighlightedTeam(initialPick);
+    const { winner, plan } = buildSpinPlan(pool, durationSec * 1000);
+    lastHighlightRef.current = plan[0]?.team ?? winner;
+    setHighlightedTeam(plan[0]?.team ?? winner);
+    setSpinPlan(plan);
 
     setPhase("spinning");
     setLastPicked(null);
@@ -592,21 +626,16 @@ export function CricketLottery() {
       lastPicked: null,
       revealEndsAt: endsAt,
       spinDurationSec: durationSec,
+      spinPlan: plan,
     });
 
     if (revealTimeoutRef.current) window.clearTimeout(revealTimeoutRef.current);
 
-    revealTimeoutRef.current = window.setTimeout(() => {
+    revealTimeoutRef.current = window.setTimeout(async () => {
       if (shuffleTimeoutRef.current) {
         window.clearTimeout(shuffleTimeoutRef.current);
         shuffleTimeoutRef.current = null;
       }
-
-      const candidate = lastHighlightRef.current;
-      const winner =
-        candidate && pool.includes(candidate)
-          ? candidate
-          : pickCryptoRandom(pool);
 
       const nextGroups: LotteryGroups = {
         A: [...groups.A],
@@ -642,16 +671,18 @@ export function CricketLottery() {
       setHistory(nextHistory);
       setLastPicked(pick);
       setRevealEndsAt(null);
+      setSpinPlan(null);
       setPhase(nextPhase);
       setActiveGroup(nextActive);
       setFireworkKey((k) => k + 1);
 
-      void pushRoomState({
+      await pushRoomState({
         groups: nextGroups,
         history: nextHistory,
         lastPicked: pick,
         highlightedTeam: winner,
         revealEndsAt: null,
+        spinPlan: null,
         phase: nextPhase,
         activeGroup: nextActive,
       });

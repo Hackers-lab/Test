@@ -10,22 +10,22 @@ fs.copyFileSync(indexPath, path.join(distDir, "404.html"));
 
 // Build dedicated /cdpl/index.html (200 OK + CDPL WhatsApp/OpenGraph preview)
 const cdplHtml = html
-  .replace(/<title>[\s\S]*?<\/title>/, "<title>CDPL Online Draw</title>")
+  .replace(/<title>[\s\S]*?<\/title>/, "<title>CDPL 2027 Online Draw</title>")
   .replace(
     /<meta name="title" content="[^"]*"\s*\/>/,
-    '<meta name="title" content="CDPL Online Draw — Chanchal Division Premier League" />'
+    '<meta name="title" content="CDPL 2027 Online Draw — Chanchal Division Premier League, 2027" />'
   )
   .replace(
     /<meta name="description" content="[^"]*"\s*\/>/,
-    '<meta name="description" content="Watch the live CDPL 9-team group lottery draw and download official group standings." />'
+    '<meta name="description" content="Watch the live CDPL 2027 9-team group lottery draw and download official group standings." />'
   )
   .replace(
     /<meta property="og:title" content="[^"]*"\s*\/>/,
-    '<meta property="og:title" content="CDPL Online Draw — Chanchal Division Premier League" />'
+    '<meta property="og:title" content="CDPL 2027 Online Draw — Chanchal Division Premier League, 2027" />'
   )
   .replace(
     /<meta property="og:description" content="[^"]*"\s*\/>/,
-    '<meta property="og:description" content="Watch the live CDPL 9-team group lottery draw in real time." />'
+    '<meta property="og:description" content="Watch the live CDPL 2027 9-team group lottery draw in real time." />'
   )
   .replace(
     /<meta property="og:image" content="[^"]*"\s*\/>/,
@@ -33,11 +33,11 @@ const cdplHtml = html
   )
   .replace(
     /<meta property="twitter:title" content="[^"]*"\s*\/>/,
-    '<meta property="twitter:title" content="CDPL Online Draw — Chanchal Division Premier League" />'
+    '<meta property="twitter:title" content="CDPL 2027 Online Draw — Chanchal Division Premier League, 2027" />'
   )
   .replace(
     /<meta property="twitter:description" content="[^"]*"\s*\/>/,
-    '<meta property="twitter:description" content="Watch the live CDPL 9-team group lottery draw in real time." />'
+    '<meta property="twitter:description" content="Watch the live CDPL 2027 9-team group lottery draw in real time." />'
   )
   .replace(
     /<meta property="twitter:image" content="[^"]*"\s*\/>/,
